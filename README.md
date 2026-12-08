@@ -1,0 +1,46 @@
+# terraform-provider-plex
+
+A Terraform provider for [Plex Media Server](https://www.plex.tv/). **Work in progress.**
+
+## Status
+
+| Piece | Status |
+|---|---|
+| `data "plex_server"` | works |
+| `data "plex_libraries"` | works |
+| `plex_library` resource | works |
+| `plex_share` resource (friends & library access) | planned |
+
+## Usage
+
+```hcl
+terraform {
+  required_providers {
+    plex = { source = "xorkerh/plex" }
+  }
+}
+
+provider "plex" {
+  url = "http://192.168.1.10:32400"
+  # token: export PLEX_TOKEN=... rather than writing it here
+}
+
+data "plex_server" "this" {}
+```
+
+## Development
+
+Requires Go and Terraform.
+
+```sh
+go install .          # builds into $GOPATH/bin
+make testacc          # acceptance tests: needs PLEX_URL + PLEX_TOKEN for a THROWAWAY server
+```
+
+Point `~/.terraformrc` `dev_overrides` at `$GOPATH/bin` to use the local build.
+
+Acceptance tests create and delete real objects. Never run them against a server you care about.
+
+## License
+
+MPL-2.0
