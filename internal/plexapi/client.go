@@ -44,6 +44,9 @@ var ErrNotFound = errors.New("not found")
 // Plex answers JSON when asked with Accept: application/json.
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, out any) error {
 	u := c.BaseURL + path
+	if strings.HasPrefix(path, "https://") {
+		u = path // plex.tv calls (sharing) go to Plex's servers, not ours
+	}
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
