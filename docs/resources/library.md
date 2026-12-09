@@ -18,9 +18,30 @@ resource "plex_library" "movies" {
   type      = "movie"
   locations = ["/data/movies"]
 
+  # Optional: only the settings listed here are managed. The
+  # plex_library_settings data source lists every name and choice.
+  settings = {
+    collectionMode                = "1"    # hide movies that are in a collection
+    enableCreditsMarkerGeneration = "true" # skip-credits markers
+  }
+
   # Recommended for libraries you care about: Terraform will refuse to delete it.
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+
+# A library kept off everyone's Home screen and out of search.
+resource "plex_library" "home_videos" {
+  name      = "Home Videos"
+  type      = "movie"
+  agent     = "tv.plex.agents.none"
+  scanner   = "Plex Video Files"
+  locations = ["/data/home-videos"]
+
+  settings = {
+    hidden = "2" # 0 = show, 1 = off Home, 2 = off Home and out of search
   }
 }
 ```
@@ -39,6 +60,7 @@ resource "plex_library" "movies" {
 - `agent` (String) Metadata agent. Defaults to Plex's usual agent for the `type`.
 - `language` (String) Metadata language. Defaults to `en-US`.
 - `scanner` (String) Scanner. Defaults to Plex's usual scanner for the `type`.
+- `settings` (Map of String) The library's advanced settings, by Plex's name: for example `hidden = "1"` (keep it off the Home screen), `collectionMode`, `enableCreditsMarkerGeneration`. Values are strings, written the way Plex reports them: `"true"`/`"false"` for on/off, numbers for choices. Only the settings listed here are managed; leaving one out (or removing it later) leaves its value alone. The `plex_library_settings` data source lists every name, value and choice for a library.
 
 ### Read-Only
 

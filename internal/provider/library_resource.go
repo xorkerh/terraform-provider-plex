@@ -26,6 +26,7 @@ import (
 var (
 	_ resource.Resource                = &LibraryResource{}
 	_ resource.ResourceWithImportState = &LibraryResource{}
+	_ resource.ResourceWithModifyPlan  = &LibraryResource{}
 )
 
 // NewLibraryResource is what provider.go registers.
@@ -48,6 +49,7 @@ type LibraryResourceModel struct {
 	Language  types.String `tfsdk:"language"`
 	Locations types.Set    `tfsdk:"locations"`
 	UUID      types.String `tfsdk:"uuid"`
+	Settings  types.Map    `tfsdk:"settings"`
 }
 
 // Plex's usual agent and scanner for each library type, used when the
@@ -122,6 +124,17 @@ func (r *LibraryResource) Schema(ctx context.Context, req resource.SchemaRequest
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"settings": schema.MapAttribute{
+				MarkdownDescription: "The library's advanced settings, by Plex's name: for example " +
+					"`hidden = \"1\"` (keep it off the Home screen), `collectionMode`, " +
+					"`enableCreditsMarkerGeneration`. Values are strings, written the way Plex " +
+					"reports them: `\"true\"`/`\"false\"` for on/off, numbers for choices. " +
+					"Only the settings listed here are managed; leaving one out (or removing it later) " +
+					"leaves its value alone. The `plex_library_settings` data source lists every name, " +
+					"value and choice for a library.",
+				Optional:    true,
+				ElementType: types.StringType,
+			},
 		},
 	}
 }
@@ -155,6 +168,20 @@ func (r *LibraryResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 	resp.Diagnostics.Append(fromAPI(ctx, lib, &plan)...)
+
+	// Save the library first, without settings: if applying them fails, it
+	// is still tracked, and the next plan offers the settings again.
+	want := plan.Settings
+	plan.Settings = types.MapNull(types.StringType)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if resp.Diagnostics.HasError() || want.IsNull() {
+		return
+	}
+	plan.Settings = want
+	r.applySettings(ctx, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -178,6 +205,7 @@ func (r *LibraryResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 	resp.Diagnostics.Append(fromAPI(ctx, lib, &state)...)
+	r.readSettings(ctx, &state, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -203,6 +231,10 @@ func (r *LibraryResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 	resp.Diagnostics.Append(fromAPI(ctx, lib, &plan)...)
+	r.applySettings(ctx, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -299,4 +331,132 @@ func (m byType) PlanModifyString(ctx context.Context, req planmodifier.StringReq
 	if v, ok := m.defaults[planType.ValueString()]; ok {
 		resp.PlanValue = types.StringValue(v)
 	}
+}
+
+// libraryPrefsLister tells people where to look up a library's setting names.
+const libraryPrefsLister = "The plex_library_settings data source lists every name for this library."
+
+// ModifyPlan checks settings at plan time for a library that already
+// exists. Plex accepts nonsense (collectionMode = 9, a bool of "abc"), so
+// without this a typo would apply "successfully" and do nothing useful.
+// A new library has no settings list yet; it's checked during apply.
+func (r *LibraryResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() || r.client == nil {
+		return // being created or destroyed, or the provider isn't configured yet
+	}
+	var plan, state LibraryResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() || plan.Settings.IsNull() || plan.Settings.IsUnknown() {
+		return
+	}
+	if !plan.Type.Equal(state.Type) {
+		return // being replaced: the new library's settings are checked at apply
+	}
+	want, diags := settingsMap(ctx, plan.Settings)
+	resp.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		return
+	}
+	prefs, err := r.client.ListLibraryPrefs(ctx, state.ID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Reading library settings", err.Error())
+		return
+	}
+	for name, msg := range checkSettings(want, prefs, libraryPrefsLister) {
+		resp.Diagnostics.AddAttributeError(path.Root("settings").AtMapKey(name), "Invalid library setting", msg)
+	}
+}
+
+// settingsMap turns the settings attribute into a plain map, skipping
+// values that aren't known yet.
+func settingsMap(ctx context.Context, m types.Map) (map[string]string, diag.Diagnostics) {
+	var raw map[string]types.String
+	diags := m.ElementsAs(ctx, &raw, false)
+	out := map[string]string{}
+	for k, v := range raw {
+		if !v.IsNull() && !v.IsUnknown() {
+			out[k] = v.ValueString()
+		}
+	}
+	return out, diags
+}
+
+// checkSettings returns a message per bad setting: unknown names, and
+// values Plex would store but can't use.
+func checkSettings(want map[string]string, prefs []plexapi.Pref, lister string) map[string]string {
+	byID := map[string]plexapi.Pref{}
+	for _, p := range prefs {
+		byID[p.ID] = p
+	}
+	bad := map[string]string{}
+	for name, v := range want {
+		p, ok := byID[name]
+		if !ok {
+			bad[name] = unknownSettingHelp(name, prefs, lister)
+			continue
+		}
+		if msg := checkValue(p, v); msg != "" {
+			bad[name] = msg
+		}
+	}
+	return bad
+}
+
+// applySettings checks and sends the planned settings, then reads them back.
+func (r *LibraryResource) applySettings(ctx context.Context, m *LibraryResourceModel, diags *diag.Diagnostics) {
+	if m.Settings.IsNull() {
+		return
+	}
+	want, d := settingsMap(ctx, m.Settings)
+	diags.Append(d...)
+	if diags.HasError() || len(want) == 0 {
+		return
+	}
+	key := m.ID.ValueString()
+	prefs, err := r.client.ListLibraryPrefs(ctx, key)
+	if err != nil {
+		diags.AddError("Reading library settings", err.Error())
+		return
+	}
+	if bad := checkSettings(want, prefs, libraryPrefsLister); len(bad) > 0 {
+		for name, msg := range bad {
+			diags.AddAttributeError(path.Root("settings").AtMapKey(name), "Invalid library setting", msg)
+		}
+		return
+	}
+	if err := r.client.SetLibraryPrefs(ctx, key, want); err != nil {
+		diags.AddError("Changing library settings", err.Error())
+		return
+	}
+	r.readSettings(ctx, m, diags)
+}
+
+// readSettings refreshes the managed settings from Plex, so a change made
+// in the Plex web app shows up as a diff. Settings this library no longer
+// has are dropped (the next plan then shows them being added, and the
+// plan-time check explains why that won't work).
+func (r *LibraryResource) readSettings(ctx context.Context, m *LibraryResourceModel, diags *diag.Diagnostics) {
+	if m.Settings.IsNull() {
+		return
+	}
+	var managed map[string]types.String
+	diags.Append(m.Settings.ElementsAs(ctx, &managed, false)...)
+	if diags.HasError() {
+		return
+	}
+	prefs, err := r.client.ListLibraryPrefs(ctx, m.ID.ValueString())
+	if err != nil {
+		diags.AddError("Reading library settings", err.Error())
+		return
+	}
+	now := map[string]string{}
+	for _, p := range prefs {
+		if _, ok := managed[p.ID]; ok {
+			now[p.ID] = p.ValueString()
+		}
+	}
+	v, d := types.MapValueFrom(ctx, types.StringType, now)
+	diags.Append(d...)
+	m.Settings = v
 }

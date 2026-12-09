@@ -63,23 +63,45 @@ func (p Pref) Choices() []string {
 
 // ListPrefs returns every server setting.
 func (c *Client) ListPrefs(ctx context.Context) ([]Pref, error) {
-	var r struct {
-		MediaContainer struct {
-			Setting []Pref `json:"Setting"`
-		} `json:"MediaContainer"`
-	}
-	if err := c.get(ctx, "/:/prefs", &r); err != nil {
-		return nil, err
-	}
-	return r.MediaContainer.Setting, nil
+	return c.listPrefsAt(ctx, "/:/prefs")
 }
 
 // SetPrefs changes several settings in one request. An unknown setting
 // name makes Plex reject the whole request (400), so nothing is half done.
 func (c *Client) SetPrefs(ctx context.Context, values map[string]string) error {
+	return c.setPrefsAt(ctx, "/:/prefs", values)
+}
+
+// ListLibraryPrefs returns one library's settings (hidden, collectionMode,
+// enableCreditsMarkerGeneration...). Which ones exist depends on the
+// library's type and agent.
+func (c *Client) ListLibraryPrefs(ctx context.Context, key string) ([]Pref, error) {
+	return c.listPrefsAt(ctx, "/library/sections/"+key+"/prefs")
+}
+
+// SetLibraryPrefs changes several of a library's settings in one request.
+// Like the server's, an unknown name fails the lot (400) and values aren't
+// checked by Plex.
+func (c *Client) SetLibraryPrefs(ctx context.Context, key string, values map[string]string) error {
+	return c.setPrefsAt(ctx, "/library/sections/"+key+"/prefs", values)
+}
+
+func (c *Client) listPrefsAt(ctx context.Context, p string) ([]Pref, error) {
+	var r struct {
+		MediaContainer struct {
+			Setting []Pref `json:"Setting"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.get(ctx, p, &r); err != nil {
+		return nil, err
+	}
+	return r.MediaContainer.Setting, nil
+}
+
+func (c *Client) setPrefsAt(ctx context.Context, p string, values map[string]string) error {
 	q := url.Values{}
 	for k, v := range values {
 		q.Set(k, v)
 	}
-	return c.do(ctx, http.MethodPut, "/:/prefs", q, nil, nil)
+	return c.do(ctx, http.MethodPut, p, q, nil, nil)
 }

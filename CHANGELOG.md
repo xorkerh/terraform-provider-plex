@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `plex_library` has a new optional `settings` map for the library's
+  advanced settings (`hidden`, `collectionMode`,
+  `enableCreditsMarkerGeneration`...). Only listed settings are managed;
+  changes made in the Plex web app show up in the plan, and values are
+  checked at plan time. Removing a setting leaves its value alone.
+- New data source `plex_library_settings`: one library's settings with
+  current values, defaults and allowed choices.
+
 ## v0.4.0 (2026-12-09)
 
 - New resource `plex_collection`: regular collections (`items`, a set of item
