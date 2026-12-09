@@ -67,6 +67,7 @@ func (r *SharedUserResource) Schema(ctx context.Context, req resource.SchemaRequ
 				MarkdownDescription: "The person's Plex username or email. Changing it removes this share and invites the new person. " +
 					"When importing, use their username, not their email.",
 				Required:      true,
+				Sensitive:     true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			// Default needs Computed: "if you leave it out, it's false".
