@@ -47,6 +47,10 @@ Point `~/.terraformrc` `dev_overrides` at `$GOPATH/bin` to use the local build.
 
 Acceptance tests create and delete real objects. Never run them against a server you care about.
 
+Plex's API is mostly undocumented. What we've learned about it (endpoints,
+quirks, and the calls that look right but don't work) is in
+[contributing/plex-api.md](contributing/plex-api.md).
+
 ## License
 
 MPL-2.0
