@@ -89,6 +89,7 @@ func (p *PlexProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 func (p *PlexProvider) Resources(ctx context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewLibraryResource,
+		NewSharedUserResource,
 	}
 }
 
@@ -96,6 +97,7 @@ func (p *PlexProvider) DataSources(ctx context.Context) []func() datasource.Data
 	return []func() datasource.DataSource{
 		NewServerDataSource,
 		NewLibrariesDataSource,
+		NewSharedUsersDataSource,
 	}
 }
 

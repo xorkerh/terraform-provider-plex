@@ -37,7 +37,7 @@ func (c *Client) CreateLibrary(ctx context.Context, in LibraryInput) (*Library, 
 			Directory []Library `json:"Directory"`
 		} `json:"MediaContainer"`
 	}
-	if err := c.do(ctx, http.MethodPost, "/library/sections", q, &r); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/library/sections", q, nil, &r); err != nil {
 		return nil, err
 	}
 	if len(r.MediaContainer.Directory) != 1 {
@@ -73,12 +73,12 @@ func (c *Client) UpdateLibrary(ctx context.Context, key string, in LibraryInput)
 	for _, loc := range in.Locations {
 		q.Add("location", loc)
 	}
-	return c.do(ctx, http.MethodPut, "/library/sections/"+key, q, nil)
+	return c.do(ctx, http.MethodPut, "/library/sections/"+key, q, nil, nil)
 }
 
 // DeleteLibrary removes a library. Already gone counts as success.
 func (c *Client) DeleteLibrary(ctx context.Context, key string) error {
-	err := c.do(ctx, http.MethodDelete, "/library/sections/"+key, nil, nil)
+	err := c.do(ctx, http.MethodDelete, "/library/sections/"+key, nil, nil, nil)
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
