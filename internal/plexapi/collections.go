@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: MPL-2.0
+
+package plexapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+// Collection is one collection in a library. A regular collection holds
+// items picked by hand; a smart one (Smart) is filled by Plex from a filter.
+type Collection struct {
+	RatingKey  string `json:"ratingKey"`
+	Title      string `json:"title"`
+	Summary    string `json:"summary"`
+	Smart      string `json:"smart"` // "1" for smart, absent for regular
+	ChildCount int    `json:"childCount"`
+	SectionID  int    `json:"librarySectionID"`
+	Content    string `json:"content"` // smart only: the filter, as a server:// URI
+}
+
+// Item is one movie, show, artist... in a library.
+type Item struct {
+	RatingKey string `json:"ratingKey"`
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	Year      int    `json:"year"`
+}
+
+// itemType is the number Plex uses for what a library holds. Collections
+// need it ("a collection of movies" vs "of shows").
+func itemType(libraryType string) (string, error) {
+	switch libraryType {
+	case "movie":
+		return "1", nil
+	case "show":
+		return "2", nil
+	case "artist":
+		return "8", nil
+	case "photo":
+		return "13", nil
+	}
+	return "", fmt.Errorf("collections aren't supported in %q libraries", libraryType)
+}
+
+// libraryURI is how Plex names things inside a server when adding them to
+// a collection: server://<machine id>/com.plexapp.plugins.library/<path>.
+func libraryURI(machineID, p string) string {
+	return "server://" + machineID + "/com.plexapp.plugins.library" + p
+}
+
+// itemsURI is the URI for a list of items: .../library/metadata/1,2,3
+func itemsURI(machineID string, ids []string) string {
+	return libraryURI(machineID, "/library/metadata/"+strings.Join(ids, ","))
+}
+
+// filterURI is the URI of a smart collection's filter. The filter is the
+// query part of a Plex web app library URL, minus "type=", which we add.
+func filterURI(machineID, section, typ, filter string) string {
+	q := "type=" + typ
+	if filter != "" {
+		q += "&" + filter
+	}
+	return libraryURI(machineID, "/library/sections/"+section+"/all?"+q)
+}
+
+// IsSmart reports whether Plex fills this collection from a filter.
+func (c Collection) IsSmart() bool { return c.Smart == "1" }
+
+// Filter returns a smart collection's filter in the form it was given:
+// the query string without the leading type=N.
+func (c Collection) Filter() string {
+	_, q, ok := strings.Cut(c.Content, "?")
+	if !ok {
+		return ""
+	}
+	var keep []string
+	for _, part := range strings.Split(q, "&") {
+		if !strings.HasPrefix(part, "type=") {
+			keep = append(keep, part)
+		}
+	}
+	return strings.Join(keep, "&")
+}
+
+// CollectionInput is what Terraform asks for. Exactly one of Items (a
+// regular collection) or Filter (a smart one) is used, chosen by Smart.
+type CollectionInput struct {
+	Section     string // library key
+	LibraryType string // "movie", "show"... (from the library)
+	Title       string
+	Summary     string
+	Smart       bool
+	Items       []string // rating keys
+	Filter      string
+}
+
+// CreateCollection makes the collection and returns its rating key.
+func (c *Client) CreateCollection(ctx context.Context, machineID string, in CollectionInput) (string, error) {
+	typ, err := itemType(in.LibraryType)
+	if err != nil {
+		return "", err
+	}
+	q := url.Values{}
+	q.Set("type", typ)
+	q.Set("title", in.Title)
+	q.Set("sectionId", in.Section)
+	if in.Smart {
+		q.Set("smart", "1")
+		q.Set("uri", filterURI(machineID, in.Section, typ, in.Filter))
+	} else {
+		if len(in.Items) == 0 {
+			return "", errors.New("a regular collection needs at least one item")
+		}
+		q.Set("smart", "0")
+		q.Set("uri", itemsURI(machineID, in.Items))
+	}
+	var r struct {
+		MediaContainer struct {
+			Metadata []Collection `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/library/collections", q, nil, &r); err != nil {
+		return "", err
+	}
+	if len(r.MediaContainer.Metadata) == 0 {
+		return "", errors.New("Plex created the collection but didn't say its id")
+	}
+	key := r.MediaContainer.Metadata[0].RatingKey
+	if in.Summary != "" {
+		if err := c.editCollection(ctx, in.Section, key, in.Title, in.Summary); err != nil {
+			return key, err
+		}
+	}
+	return key, nil
+}
+
+// GetCollection returns one collection, or ErrNotFound.
+func (c *Client) GetCollection(ctx context.Context, key string) (*Collection, error) {
+	var r struct {
+		MediaContainer struct {
+			Metadata []Collection `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.get(ctx, "/library/collections/"+key, &r); err != nil {
+		return nil, err
+	}
+	if len(r.MediaContainer.Metadata) == 0 {
+		return nil, fmt.Errorf("collection %s: %w", key, ErrNotFound)
+	}
+	return &r.MediaContainer.Metadata[0], nil
+}
+
+// CollectionItems returns the rating keys in a collection.
+func (c *Client) CollectionItems(ctx context.Context, key string) ([]string, error) {
+	var r struct {
+		MediaContainer struct {
+			Metadata []Item `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.get(ctx, "/library/collections/"+key+"/children", &r); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(r.MediaContainer.Metadata))
+	for _, m := range r.MediaContainer.Metadata {
+		ids = append(ids, m.RatingKey)
+	}
+	return ids, nil
+}
+
+// UpdateCollection brings an existing collection in line with in: title,
+// summary, and either its items (adding and removing the difference) or
+// its filter.
+func (c *Client) UpdateCollection(ctx context.Context, machineID, key string, in CollectionInput) error {
+	if err := c.editCollection(ctx, in.Section, key, in.Title, in.Summary); err != nil {
+		return err
+	}
+	if in.Smart {
+		typ, err := itemType(in.LibraryType)
+		if err != nil {
+			return err
+		}
+		q := url.Values{"uri": {filterURI(machineID, in.Section, typ, in.Filter)}}
+		return c.do(ctx, http.MethodPut, "/library/collections/"+key+"/items", q, nil, nil)
+	}
+
+	have, err := c.CollectionItems(ctx, key)
+	if err != nil {
+		return err
+	}
+	want := map[string]bool{}
+	for _, id := range in.Items {
+		want[id] = true
+	}
+	var add []string
+	for id := range want {
+		if !contains(have, id) {
+			add = append(add, id)
+		}
+	}
+	// Add before removing, so the collection is never briefly empty in
+	// the Plex apps.
+	if len(add) > 0 {
+		q := url.Values{"uri": {itemsURI(machineID, add)}}
+		if err := c.do(ctx, http.MethodPut, "/library/collections/"+key+"/items", q, nil, nil); err != nil {
+			return err
+		}
+	}
+	for _, id := range have {
+		if !want[id] {
+			if err := c.do(ctx, http.MethodDelete, "/library/collections/"+key+"/items/"+id, nil, nil, nil); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// editCollection sets the title and summary, and locks them so Plex's
+// metadata agents don't overwrite them later.
+func (c *Client) editCollection(ctx context.Context, section, key, title, summary string) error {
+	q := url.Values{}
+	q.Set("type", "18") // 18 = collection
+	q.Set("id", key)
+	q.Set("title.value", title)
+	q.Set("title.locked", "1")
+	q.Set("summary.value", summary)
+	q.Set("summary.locked", "1")
+	return c.do(ctx, http.MethodPut, "/library/sections/"+section+"/all", q, nil, nil)
+}
+
+// DeleteCollection removes the collection (not the items in it). Already
+// gone counts as success.
+func (c *Client) DeleteCollection(ctx context.Context, key string) error {
+	err := c.do(ctx, http.MethodDelete, "/library/collections/"+key, nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
+}
+
+// ListItems returns everything in a library: its movies, shows, artists...
+func (c *Client) ListItems(ctx context.Context, section string) ([]Item, error) {
+	var r struct {
+		MediaContainer struct {
+			Metadata []Item `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.get(ctx, "/library/sections/"+section+"/all", &r); err != nil {
+		return nil, err
+	}
+	return r.MediaContainer.Metadata, nil
+}

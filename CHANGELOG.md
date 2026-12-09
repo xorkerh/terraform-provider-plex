@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- New resource `plex_collection`: regular collections (`items`, a set of item
+  ids) or smart ones (`filter`, copied from the Plex web app's address bar).
+  Title and summary are locked so Plex's agents don't overwrite them.
+  Switching between regular and smart makes a new collection; destroying one
+  never touches the media in it.
+- New data source `plex_library_items`: everything in a library with its id,
+  title and year, so collections can pick items by title.
+
 ## v0.3.0 (2026-12-09)
 
 - New resource `plex_server_settings`: manage chosen server settings as a map.

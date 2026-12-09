@@ -13,6 +13,8 @@ A Terraform provider for [Plex Media Server](https://www.plex.tv/). **Work in pr
 | `data "plex_shared_users"` | works |
 | `plex_server_settings` resource | works |
 | `data "plex_server_settings"` | works |
+| `plex_collection` resource (regular and smart) | works |
+| `data "plex_library_items"` | works |
 
 ## Usage
 
