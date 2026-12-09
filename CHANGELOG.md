@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 (2026-12-09)
 
 - New resource `plex_server_settings`: manage chosen server settings as a map.
   Only listed settings are touched; changes made in the Plex web app show up
