@@ -5,6 +5,8 @@ updates:
   # Maintain dependencies for Go modules
   - package-ecosystem: "gomod"
     directory: "/"
+    ignore:   # TEMP HCSEC-2026-64: no hashicorp/* updates until the all-clear (TARS-157)
+      - dependency-name: "github.com/hashicorp/*"
     schedule:
       # Check for updates to Go modules every weekday
       interval: "daily"
@@ -15,10 +17,14 @@ updates:
           - "github.com/hashicorp/terraform-plugin-*"
   - package-ecosystem: "gomod"
     directory: "/tools"
+    ignore:   # TEMP HCSEC-2026-64: no hashicorp/* updates until the all-clear (TARS-157)
+      - dependency-name: "github.com/hashicorp/*"
     schedule:
       interval: "daily"
   - package-ecosystem: "github-actions"
     directory: "/"
+    ignore:   # TEMP HCSEC-2026-64: no hashicorp/* updates until the all-clear (TARS-157)
+      - dependency-name: "hashicorp/*"
     groups:
       "github-actions":
         patterns:

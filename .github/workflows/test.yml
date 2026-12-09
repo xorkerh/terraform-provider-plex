@@ -45,6 +45,7 @@ jobs:
       # We need the latest version of Terraform for our documentation generation to use
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
+          terraform_version: '1.17.3'   # TEMP HCSEC-2026-64: pinned until the all-clear (TARS-157)
           terraform_wrapper: false
       - run: make generate
       - name: git diff
@@ -76,8 +77,9 @@ jobs:
       matrix:
         # Terraform versions
         terraform:
-          - '1.13.*'
-          - '1.14.*'
+          # TEMP HCSEC-2026-64: exact versions, published before HashiCorp's CI breach. Restore '1.13.*'/'1.14.*' after the all-clear (TARS-157)
+          - '1.13.5'
+          - '1.14.9'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
