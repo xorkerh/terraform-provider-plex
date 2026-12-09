@@ -1,0 +1,197 @@
+# Notes on Plex's undocumented API
+
+Plex publishes very little about its HTTP API. Everything below was found
+by probing a real Plex Media Server and plex.tv while building this
+provider, and each point is something the provider's code relies on. It
+should be useful to anyone automating Plex, with or without Terraform.
+
+Plex can change any of this without notice. If something here stops being
+true, please open an issue.
+
+Placeholders: `{server}` is your server's URL (`http://host:32400`),
+`{machineId}` its machine identifier (from `GET /identity`), `{key}` a
+library section key or an item's rating key.
+
+## Basics
+
+- Send `X-Plex-Token` on every call. Send `Accept: application/json` and
+  the server answers JSON; without it you get XML.
+- Some plex.tv endpoints only answer XML, whatever you ask for (noted
+  below). A client needs to handle both.
+- Send `X-Plex-Client-Identifier` and `X-Plex-Product` too. They name
+  your app to Plex and plex.tv; this provider always sends them.
+- Many write calls take their values as **query parameters**, even on
+  `PUT` and `POST`, not as a body.
+- A server can be set to trust its own network without a token
+  (Settings > Network > "List of IP addresses and networks that are
+  allowed without auth"). This provider's CI relies on that, so no real
+  token is stored on GitHub.
+
+## Libraries
+
+| What | Call |
+|---|---|
+| List | `GET /library/sections` |
+| Create | `POST /library/sections?name=&type=&agent=&scanner=&language=&location=` |
+| Change | `PUT /library/sections/{key}?agent=&name=&language=&location=` |
+| Delete | `DELETE /library/sections/{key}` |
+
+- **There is no "get one library" call.** List them all and pick yours.
+- **Create needs `language`**, even though the web app never asks for one.
+- **Every update must include `agent`**, even if it isn't changing.
+  Without it Plex answers `400`.
+- **Several folders:** repeat the parameter, `location=/a&location=/b`.
+- A library deleted outside your tool gives `404` on delete. Treat that as
+  success.
+
+## Settings (server and library)
+
+| What | Call |
+|---|---|
+| Server settings | `GET /:/prefs`, `PUT /:/prefs?Name=value&Other=value` |
+| One library's settings | `GET /library/sections/{key}/prefs`, `PUT` the same way |
+
+- Each setting comes with its type, current value, default, and for
+  pick-one settings an `enumValues` list (`value:label|value:label`).
+- **Plex does not check values.** It happily stores `ButlerStartHour=99`,
+  or a choice that isn't in `enumValues`. Validate before you send.
+- **One unknown setting name fails the whole request** (`400`), so a
+  multi-setting `PUT` is all or nothing. That's useful: nothing is ever
+  half applied.
+- Which library settings exist depends on the library's type and agent.
+
+## Collections
+
+| What | Call |
+|---|---|
+| Create | `POST /library/collections?type=&title=&sectionId=&smart=0\|1&uri=` |
+| Read | `GET /library/collections/{key}`, items: `.../children` |
+| Add items | `PUT /library/collections/{key}/items?uri=` |
+| Remove one item | `DELETE /library/collections/{key}/items/{itemKey}` |
+| Title, summary | `PUT /library/sections/{section}/all?type=18&id={key}&title.value=&title.locked=1&summary.value=&summary.locked=1` |
+| Mode, sort | `PUT /library/metadata/{key}/prefs?collectionMode=&collectionSort=` |
+| Delete | `DELETE /library/collections/{key}` |
+
+- `type` is what the library holds: `1` movies, `2` shows, `8` music
+  (artists), `13` photos. `type=18` in the title edit means "a collection".
+- **Items are named by URI:**
+  `server://{machineId}/com.plexapp.plugins.library/library/metadata/1,2,3`.
+- **A smart collection's `uri` is a library filter:**
+  `server://{machineId}/com.plexapp.plugins.library/library/sections/{section}/all?type=1&year>>=2000`.
+  Read it back from the collection's `content` field. `>>=` means at
+  least, `<<=` at most.
+- **Lock what you set** (`title.locked=1`), or Plex's metadata agents may
+  overwrite it later.
+- **A deleted collection's title stays reserved.** Renaming another
+  collection to it gives `409` until Settings > Troubleshooting >
+  Optimize Database. The provider renames a collection to something
+  unique just before deleting it, to avoid this.
+- **Mode:** `-1` library default, `0` hide the collection, `1` hide its
+  items (show the collection instead), `2` show both.
+- **Sort:** `0` release date, `1` alphabetical, `2` custom.
+- **Mode and sort are left out of the collection's JSON until they've been
+  set.** Missing means `-1` and `0`.
+- **Plex stores any number for mode and sort**, even `7`. Validate first.
+- **Smart collections can't be sorted:** `collectionSort` on one gives
+  `400`, because the filter decides the order. Mode works.
+- Plex can't turn a regular collection into a smart one or back. It has
+  to be recreated.
+
+## Posters
+
+| What | Call |
+|---|---|
+| Upload and select | `POST /library/metadata/{key}/posters` with the image bytes as the body |
+| List (one is `selected`) | `GET /library/metadata/{key}/posters` |
+| Back to Plex's own | `PUT /library/metadata/{key}/poster?url=default://` |
+
+- **An uploaded poster's id is `upload://posters/{sha1}`, where `{sha1}`
+  is the SHA-1 of the image file you sent.** So you can tell exactly
+  which image is in use without downloading it. This provider uses that
+  to spot a changed poster.
+- Uploading an image that's already in the list just selects it again.
+- A collection's default poster is a collage of its items, `default://`.
+
+## Sharing (plex.tv)
+
+Shares live on plex.tv, not on the server, and need the **server owner's**
+token.
+
+| What | Call |
+|---|---|
+| List accepted shares | `GET https://clients.plex.tv/api/v2/shared_servers/owned/accepted` |
+| List pending invites | `GET https://clients.plex.tv/api/v2/shared_servers/owned/pending` |
+| plex.tv's ids for your libraries | `GET https://plex.tv/api/servers/{machineId}` (XML only) |
+| Invite | `POST https://plex.tv/api/servers/{machineId}/shared_servers` (JSON body) |
+| Change libraries | `PUT https://plex.tv/api/servers/{machineId}/shared_servers/{shareId}` |
+| Remove | `DELETE https://plex.tv/api/servers/{machineId}/shared_servers/{shareId}` |
+| Change restrictions | `PUT https://plex.tv/api/friends/{invitedId}?filterMovies=...` |
+
+- **The share lists include every server the account owns.** Filter by
+  `machineIdentifier`.
+- **plex.tv has its own library ids.** Share calls take those, not the
+  server's section keys. Map them with `plex.tv/api/servers/{machineId}`:
+  each `Section` there has both `key` (the server's) and `id` (plex.tv's).
+- **Invite body:**
+  ```json
+  {
+    "server_id": "{machineId}",
+    "shared_server": {
+      "library_section_ids": [123, 456],
+      "invited_email": "username or email"
+    },
+    "sharing_settings": { "allowSync": "0", "filterMovies": "contentRating=G,PG" }
+  }
+  ```
+  An empty `library_section_ids` means all libraries, including ones added
+  later.
+- **The invite reply is XML:** `<MediaContainer><SharedServer id="...">`,
+  so the share id is one level deeper than you'd guess. The reply also
+  holds an access token for the share, so don't log it.
+- **Someone who already accepted a share of yours** gets new invites
+  accepted automatically: the share appears under `accepted`, never
+  `pending`.
+- **Removing a share:** use the `shared_servers` `DELETE`. Plex's "remove
+  friend" call cuts the person off **every** server you own.
+- `GET https://plex.tv/api/v2/friends` answers `410 Gone`.
+
+### Restrictions are per person, not per server
+
+The restrictions on a share (`sharingSettings` in the share JSON) belong
+to the **person**. Every server you share with them gets the same ones,
+and they survive even deleting the share.
+
+- **Fields:**
+  - `filterMovies`, `filterTelevision` and `filterMusic` are the content
+    filters;
+  - `allowSync` allows downloads;
+  - `allowCameraUpload`, `allowChannels`, `allowSubtitleAdmin` and
+    `allowTuners` are the other switches.
+- **Filter format:** `contentRating=G,PG|contentRating!=R|label=kids|label!=scary`.
+  Parts are joined by `|`, values by `,`, so neither may appear inside a
+  value. Empty (or `null`) means no restriction. Music filters by label
+  only.
+- **Set them with the invite** (`sharing_settings`), or later with
+  `PUT https://plex.tv/api/friends/{invitedId}`, as query parameters.
+  Only the parameters you send change.
+- `invitedId` is the person's plex.tv user id, from the share JSON. An
+  email invite to someone without a Plex account has none yet, so their
+  restrictions can't be changed until they sign up.
+- **These do NOT work** for changing restrictions:
+  - `sharing_settings` on the `shared_servers` `PUT` is accepted and
+    ignored;
+  - the v2 `shared_servers/{id}` and `sharings` endpoints answer `404`.
+
+## Terraform plugin framework gotchas
+
+Not Plex, but these cost us time:
+
+- **A `SingleNestedAttribute` that is Optional and Computed needs its
+  inner attributes Optional and Computed too.** Otherwise, when the
+  object is left out of the config, Terraform plans its inner values as
+  empty, and every plan shows a change that never goes away. See
+  `filterMember` in `internal/provider/shared_user_restrictions.go`.
+- **A computed value that ModifyPlan copies from the state is wrong when
+  the resource is being replaced:** the new object won't have it. Check
+  `resp.RequiresReplace` and plan it as unknown instead. See
+  `internal/provider/collection_extras.go`.
