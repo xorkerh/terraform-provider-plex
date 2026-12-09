@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 (2026-12-09)
 
 - New resource `plex_shared_user`: share the server with a Plex user, either
   every library (`all_libraries`) or chosen ones (`library_keys`). Tracks
