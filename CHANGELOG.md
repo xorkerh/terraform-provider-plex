@@ -9,6 +9,12 @@
   checked at plan time. Removing a setting leaves its value alone.
 - New data source `plex_library_settings`: one library's settings with
   current values, defaults and allowed choices.
+- `plex_shared_user` can now restrict what a person sees: `movie_filter`,
+  `television_filter` and `music_filter` (allow or exclude by content
+  rating or label), plus `allow_sync` and `allow_camera_upload`. Leave
+  one out to keep what's set now; `{}` lifts a filter. plex.tv keeps one
+  set of restrictions per person, so they also apply to that person's
+  shares of your other servers; the plan warns when that's the case.
 
 ## v0.4.0 (2026-12-09)
 

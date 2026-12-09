@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 )
 
 // plex.tv's list of shares (people's access to our servers). It needs the
@@ -24,6 +25,7 @@ type SharedLibrary struct {
 // Share is one person's access to one server.
 type Share struct {
 	ID                int             `json:"id"`
+	Name              string          `json:"name"`
 	MachineIdentifier string          `json:"machineIdentifier"`
 	InvitedID         int             `json:"invitedId"`
 	InvitedEmail      string          `json:"invitedEmail"`
@@ -33,6 +35,19 @@ type Share struct {
 	Invited           struct {
 		Username string `json:"username"`
 	} `json:"invited"`
+	SharingSettings SharingSettings `json:"sharingSettings"`
+}
+
+// SharingSettings are the person's restrictions. plex.tv keeps ONE set per
+// person, not per server: every server the account shares with them gets
+// the same ones. Filters look like "contentRating=G,PG|label!=scary";
+// empty (or null, which decodes to "") means no restriction.
+type SharingSettings struct {
+	AllowSync         bool   `json:"allowSync"`
+	AllowCameraUpload bool   `json:"allowCameraUpload"`
+	FilterMovies      string `json:"filterMovies"`
+	FilterTelevision  string `json:"filterTelevision"`
+	FilterMusic       string `json:"filterMusic"`
 }
 
 // Accepted shares and not-yet-accepted invites live on separate lists.
@@ -43,19 +58,32 @@ const pendingSharesURL = "https://clients.plex.tv/api/v2/shared_servers/owned/pe
 // the account owns, so we filter: a provider pointed at blue never even
 // sees production's shares.
 func (c *Client) ListShares(ctx context.Context, machineID string) ([]Share, error) {
+	all, err := c.ListAllShares(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var mine []Share
-	for _, u := range []string{sharedServersURL, pendingSharesURL} {
-		var all []Share
-		if err := c.get(ctx, u, &all); err != nil {
-			return nil, err
-		}
-		for _, s := range all {
-			if s.MachineIdentifier == machineID {
-				mine = append(mine, s)
-			}
+	for _, s := range all {
+		if s.MachineIdentifier == machineID {
+			mine = append(mine, s)
 		}
 	}
 	return mine, nil
+}
+
+// ListAllShares returns the shares of EVERY server the account owns,
+// accepted then pending. Only for spotting restrictions that reach other
+// servers; everything else should use ListShares.
+func (c *Client) ListAllShares(ctx context.Context) ([]Share, error) {
+	var out []Share
+	for _, u := range []string{sharedServersURL, pendingSharesURL} {
+		var page []Share
+		if err := c.get(ctx, u, &page); err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+	}
+	return out, nil
 }
 
 // GetShare finds one share by id, accepted or still pending. ErrNotFound
@@ -103,6 +131,9 @@ type ShareInput struct {
 	Username     string
 	AllLibraries bool
 	LibraryKeys  []int
+	// Settings are restrictions to set with the invite, by plex.tv's names
+	// (allowSync, filterMovies...). Only the ones listed are sent.
+	Settings map[string]string
 }
 
 // shareURL is one server's share list on plex.tv: POST invites,
@@ -155,7 +186,7 @@ func (c *Client) CreateShare(ctx context.Context, machineID string, in ShareInpu
 			"library_section_ids": libIDs,
 			"invited_email":       in.Username,
 		},
-		"sharing_settings": map[string]any{},
+		"sharing_settings": sharingSettings(in.Settings),
 	}
 	var r struct {
 		SharedServer struct {
@@ -169,6 +200,38 @@ func (c *Client) CreateShare(ctx context.Context, machineID string, in ShareInpu
 		return 0, fmt.Errorf("invite sent, but plex.tv's reply had no share id")
 	}
 	return r.SharedServer.ID, nil
+}
+
+// sharingSettings is the invite's sharing_settings: only what was asked
+// for, so inviting someone doesn't reset restrictions they already have
+// from another server's share.
+func sharingSettings(in map[string]string) map[string]any {
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+// plex.tv's per-person settings: PUT .../{their user id}?filterMovies=...
+const friendURL = "https://plex.tv/api/friends/"
+
+// SetRestrictions changes a person's restrictions (see SharingSettings: they
+// apply to every server shared with them). Only the names given change.
+// userID is the share's InvitedID.
+func (c *Client) SetRestrictions(ctx context.Context, userID int, settings map[string]string) error {
+	if userID == 0 {
+		return fmt.Errorf("plex.tv has no account id for this person yet, so their restrictions can't be changed; " +
+			"this happens with an email invite to someone without a Plex account")
+	}
+	if len(settings) == 0 {
+		return nil
+	}
+	q := url.Values{}
+	for k, v := range settings {
+		q.Set(k, v)
+	}
+	return c.do(ctx, http.MethodPut, fmt.Sprintf("%s%d", friendURL, userID), q, nil, nil)
 }
 
 // UpdateShare changes which libraries an existing share includes.

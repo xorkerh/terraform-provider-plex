@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -26,6 +27,7 @@ var (
 	_ resource.Resource                   = &SharedUserResource{}
 	_ resource.ResourceWithImportState    = &SharedUserResource{}
 	_ resource.ResourceWithValidateConfig = &SharedUserResource{}
+	_ resource.ResourceWithModifyPlan     = &SharedUserResource{}
 )
 
 // NewSharedUserResource is what provider.go registers.
@@ -45,6 +47,13 @@ type SharedUserResourceModel struct {
 	AllLibraries types.Bool   `tfsdk:"all_libraries"`
 	LibraryKeys  types.Set    `tfsdk:"library_keys"`
 	Accepted     types.Bool   `tfsdk:"accepted"`
+
+	// Restrictions: see shared_user_restrictions.go.
+	AllowSync         types.Bool   `tfsdk:"allow_sync"`
+	AllowCameraUpload types.Bool   `tfsdk:"allow_camera_upload"`
+	MovieFilter       types.Object `tfsdk:"movie_filter"`
+	TelevisionFilter  types.Object `tfsdk:"television_filter"`
+	MusicFilter       types.Object `tfsdk:"music_filter"`
 }
 
 func (r *SharedUserResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -52,6 +61,7 @@ func (r *SharedUserResource) Metadata(ctx context.Context, req resource.Metadata
 }
 
 func (r *SharedUserResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+	attrs := map[string]schema.Attribute{}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Shares this server with a Plex user, either every library or chosen ones. " +
 			"Needs the server owner's token. Removing it unshares this server only; the person stays " +
@@ -91,6 +101,10 @@ func (r *SharedUserResource) Schema(ctx context.Context, req resource.SchemaRequ
 			},
 		},
 	}
+	restrictionSchema(attrs)
+	for k, v := range attrs {
+		resp.Schema.Attributes[k] = v
+	}
 }
 
 // ValidateConfig turns "both or neither" into a plan-time error, instead of
@@ -101,6 +115,7 @@ func (r *SharedUserResource) ValidateConfig(ctx context.Context, req resource.Va
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	validateRestrictions(m, &resp.Diagnostics)
 	// Unknown = it depends on something not created yet (a new library's
 	// id). Terraform calls this again once it's known.
 	if m.AllLibraries.IsUnknown() || m.LibraryKeys.IsUnknown() {
@@ -145,6 +160,7 @@ func (r *SharedUserResource) Create(ctx context.Context, req resource.CreateRequ
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	in, diags := shareInput(ctx, plan)
 	resp.Diagnostics.Append(diags...)
+	in.Settings = restrictionChanges(&plan, nil)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -203,8 +219,10 @@ func (r *SharedUserResource) Read(ctx context.Context, req resource.ReadRequest,
 }
 
 func (r *SharedUserResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan SharedUserResourceModel
+	var plan, state SharedUserResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	changes := restrictionChanges(&plan, &state)
 	in, diags := shareInput(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -229,6 +247,16 @@ func (r *SharedUserResource) Update(ctx context.Context, req resource.UpdateRequ
 	if err != nil {
 		resp.Diagnostics.AddError("Reading share", err.Error())
 		return
+	}
+	if len(changes) > 0 {
+		if err := r.client.SetRestrictions(ctx, s.InvitedID, changes); err != nil {
+			resp.Diagnostics.AddError("Changing restrictions", err.Error())
+			return
+		}
+		if s, err = r.client.GetShare(ctx, mid, id); err != nil {
+			resp.Diagnostics.AddError("Reading share", err.Error())
+			return
+		}
 	}
 	fromShare(ctx, s, &plan, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -290,6 +318,7 @@ func fromShare(ctx context.Context, s *plexapi.Share, m *SharedUserResourceModel
 	m.ID = types.StringValue(strconv.Itoa(s.ID))
 	m.Accepted = types.BoolValue(s.Accepted)
 	m.AllLibraries = types.BoolValue(s.AllLibraries)
+	restrictionsFromShare(s, m, diags)
 
 	// Only on import: otherwise keep what the config says, because the
 	// config may hold their email while plex.tv reports their username.
@@ -313,5 +342,50 @@ func fromShare(ctx context.Context, s *plexapi.Share, m *SharedUserResourceModel
 		set, d := types.SetValueFrom(ctx, types.StringType, keys)
 		diags.Append(d...)
 		m.LibraryKeys = set
+	}
+}
+
+// ModifyPlan warns when a restriction change will reach further than this
+// server: plex.tv keeps one set per person, so a person shared on two of
+// your servers gets the same restrictions on both.
+func (r *SharedUserResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() || r.client == nil {
+		return
+	}
+	var plan SharedUserResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	var before *SharedUserResourceModel
+	if !req.State.Raw.IsNull() {
+		var state SharedUserResourceModel
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+		before = &state
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	changes := restrictionChanges(&plan, before)
+	if len(changes) == 0 {
+		return
+	}
+	mid, err := r.machineID(ctx)
+	if err != nil {
+		return // only a warning; the apply reports real errors
+	}
+	all, err := r.client.ListAllShares(ctx)
+	if err != nil {
+		return
+	}
+	userID := 0
+	if before != nil {
+		for _, s := range all {
+			if strconv.Itoa(s.ID) == before.ID.ValueString() {
+				userID = s.InvitedID
+			}
+		}
+	}
+	if others := otherServers(all, mid, userID, plan.Username.ValueString()); len(others) > 0 {
+		resp.Diagnostics.AddAttributeWarning(path.Root("username"), "Restrictions apply to all your servers",
+			fmt.Sprintf("plex.tv keeps one set of restrictions per person, so this change also applies to their share of: %s.",
+				strings.Join(others, ", ")))
 	}
 }
