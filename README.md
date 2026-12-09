@@ -14,6 +14,7 @@ A Terraform provider for [Plex Media Server](https://www.plex.tv/). **Work in pr
 | `plex_server_settings` resource | works |
 | `data "plex_server_settings"` | works |
 | `plex_collection` resource (regular and smart, with mode, sort and poster) | works |
+| `plex_playlist` resource (regular, in order, and smart) | works |
 | `data "plex_library_items"` | works |
 | `data "plex_library_settings"` (and `plex_library.settings`) | works |
 

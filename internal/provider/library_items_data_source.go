@@ -54,7 +54,7 @@ func (d *LibraryItemsDataSource) Schema(ctx context.Context, req datasource.Sche
 				Computed:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"id":    schema.StringAttribute{MarkdownDescription: "The item's rating key: what `plex_collection.items` takes.", Computed: true},
+						"id":    schema.StringAttribute{MarkdownDescription: "The item's rating key: what `plex_collection.items` and `plex_playlist.items` take.", Computed: true},
 						"title": schema.StringAttribute{MarkdownDescription: "Title.", Computed: true},
 						"year":  schema.Int64Attribute{MarkdownDescription: "Release year (0 if Plex doesn't know).", Computed: true},
 						"type":  schema.StringAttribute{MarkdownDescription: "`movie`, `show`, `artist`...", Computed: true},

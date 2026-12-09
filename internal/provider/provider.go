@@ -92,6 +92,7 @@ func (p *PlexProvider) Resources(ctx context.Context) []func() resource.Resource
 		NewSharedUserResource,
 		NewServerSettingsResource,
 		NewCollectionResource,
+		NewPlaylistResource,
 	}
 }
 

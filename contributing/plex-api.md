@@ -97,6 +97,44 @@ library section key or an item's rating key.
 - Plex can't turn a regular collection into a smart one or back. It has
   to be recreated.
 
+## Playlists
+
+| What | Call |
+|---|---|
+| List | `GET /playlists` |
+| Create | `POST /playlists?type=video\|audio\|photo&title=&smart=0\|1&uri=` |
+| Read | `GET /playlists/{key}`, items: `.../items` |
+| Title, summary | `PUT /playlists/{key}?title=&summary=` |
+| Add items | `PUT /playlists/{key}/items?uri=` |
+| Remove one entry | `DELETE /playlists/{key}/items/{playlistItemID}` |
+| Move an entry | `PUT /playlists/{key}/items/{playlistItemID}/move?after={playlistItemID}` |
+| Delete | `DELETE /playlists/{key}` |
+
+- Playlists belong to a **user**, not a library: the one whose token made
+  them.
+- **Entries have their own id.** Each item in `.../items` carries a
+  `playlistItemID`; removing and moving use that, not the item's
+  `ratingKey`.
+- **Moving:** `after` names the entry to land behind. Leave it out to
+  move an entry to the top.
+- **An item can be in a playlist only once.** Adding one that's already
+  there answers `200` and does nothing, and repeats within one `uri` are
+  dropped.
+- **A create that fails can still leave a playlist behind.** For example,
+  a video item in a `type=audio` playlist answers `400`, but an empty
+  playlist with that title now exists. Creating it empty first
+  (`uri=server://{machineId}/com.plexapp.plugins.library/library/metadata/`)
+  and then adding items avoids that, and empty playlists are allowed.
+- **Smart playlists** take the same filter URI as smart collections, but
+  the item type is what gets played: `1` movies, `4` episodes (not `2`,
+  shows), `10` tracks (not `8`, artists), `13` photos.
+- **A smart playlist's filter comes back differently** from a smart
+  collection's: `content` is
+  `library://x/directory/{the path, percent-escaped once}`. Unescape it to
+  get `/library/sections/{section}/all?type=1&...` back.
+- **A smart playlist's filter can be changed in place** with
+  `PUT .../items?uri={new filter URI}`.
+
 ## Posters
 
 | What | Call |
