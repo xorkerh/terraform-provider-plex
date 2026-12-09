@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.5.0 (2026-12-09)
 
 - `plex_library` has a new optional `settings` map for the library's
   advanced settings (`hidden`, `collectionMode`,
