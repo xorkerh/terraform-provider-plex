@@ -40,6 +40,10 @@ func New(baseURL, token, version string) *Client {
 // errors.Is(err, plexapi.ErrNotFound), e.g. "library already deleted".
 var ErrNotFound = errors.New("not found")
 
+// ErrConflict is returned when Plex answers 409, e.g. renaming a collection
+// to a title another collection in the library already has.
+var ErrConflict = errors.New("conflict")
+
 // do sends one request and, if out is not nil, decodes the JSON answer into it.
 // query holds the URL parameters (url.Values handles the %20/%2F encoding and
 // lets a key repeat, which Plex uses for several location= folders).
@@ -85,6 +89,8 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		return fmt.Errorf("%s %s: 401 unauthorized (is the Plex token right, and does this account own the server?)", method, path)
 	case resp.StatusCode == http.StatusNotFound:
 		return fmt.Errorf("%s %s: %w", method, path, ErrNotFound)
+	case resp.StatusCode == http.StatusConflict:
+		return fmt.Errorf("%s %s: %w", method, path, ErrConflict)
 	case resp.StatusCode >= 300:
 		return fmt.Errorf("%s %s: HTTP %d: %.200s", method, path, resp.StatusCode, body)
 	}
