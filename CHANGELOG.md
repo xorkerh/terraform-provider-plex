@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 (2026-12-09)
 
 - New resource `plex_collection`: regular collections (`items`, a set of item
   ids) or smart ones (`filter`, copied from the Plex web app's address bar).
