@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `plex_collection` gains `mode` (library default, hide, hide items, show
+  both), `sort` (release date, alphabetical, custom; regular collections
+  only) and `poster` (a local image file). `poster_sha1` tracks the
+  uploaded image, so a changed file, or someone picking another poster in
+  Plex, shows in the plan. Removing `poster` leaves the current one.
+
 ## v0.5.0 (2026-12-09)
 
 - `plex_library` has a new optional `settings` map for the library's

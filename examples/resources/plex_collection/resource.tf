@@ -25,3 +25,14 @@ resource "plex_collection" "recent" {
   title      = "Added This Year"
   filter     = "year>>=2026"
 }
+
+# Show the collection in the library instead of the movies in it, keep
+# them in title order, and use your own poster.
+resource "plex_collection" "trilogy" {
+  library_id = plex_library.movies.id
+  title      = "The Example Trilogy"
+  items      = [for t in ["Example One", "Example Two", "Example Three"] : local.movie_ids[t]]
+  mode       = "hide_items"
+  sort       = "alpha"
+  poster     = "${path.module}/posters/trilogy.jpg"
+}

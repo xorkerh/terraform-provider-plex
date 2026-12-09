@@ -20,7 +20,9 @@ type Collection struct {
 	Smart      string `json:"smart"` // "1" for smart, absent for regular
 	ChildCount int    `json:"childCount"`
 	SectionID  int    `json:"librarySectionID"`
-	Content    string `json:"content"` // smart only: the filter, as a server:// URI
+	Content    string `json:"content"`        // smart only: the filter, as a server:// URI
+	Mode       string `json:"collectionMode"` // absent means "-1", the library default
+	Sort       string `json:"collectionSort"` // absent means "0", release date
 }
 
 // Item is one movie, show, artist... in a library.
@@ -279,4 +281,54 @@ func (c *Client) ListItems(ctx context.Context, section string) ([]Item, error) 
 		return nil, err
 	}
 	return r.MediaContainer.Metadata, nil
+}
+
+// SetCollectionPrefs sets how the collection shows in its library
+// (collectionMode) and how its items are ordered (collectionSort). Empty
+// values are left as they are. Plex accepts any number here, so callers
+// check the values first.
+func (c *Client) SetCollectionPrefs(ctx context.Context, key, mode, sort string) error {
+	q := url.Values{}
+	if mode != "" {
+		q.Set("collectionMode", mode)
+	}
+	if sort != "" {
+		q.Set("collectionSort", sort)
+	}
+	if len(q) == 0 {
+		return nil
+	}
+	return c.do(ctx, http.MethodPut, "/library/metadata/"+key+"/prefs", q, nil, nil)
+}
+
+// UploadPoster uploads an image and makes it the collection's poster.
+func (c *Client) UploadPoster(ctx context.Context, key string, image []byte) error {
+	return c.do(ctx, http.MethodPost, "/library/metadata/"+key+"/posters", nil, image, nil)
+}
+
+// PosterUploadPrefix starts the id of an uploaded poster. The rest of the
+// id is the SHA-1 of the image file, which is how a plan can tell whether
+// the poster in Plex is still the file in the config.
+const PosterUploadPrefix = "upload://posters/"
+
+// SelectedPoster returns the id of the poster in use, such as
+// "upload://posters/<sha1>" or "default://" (Plex's own collage).
+func (c *Client) SelectedPoster(ctx context.Context, key string) (string, error) {
+	var r struct {
+		MediaContainer struct {
+			Metadata []struct {
+				RatingKey string `json:"ratingKey"`
+				Selected  bool   `json:"selected"`
+			} `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.get(ctx, "/library/metadata/"+key+"/posters", &r); err != nil {
+		return "", err
+	}
+	for _, p := range r.MediaContainer.Metadata {
+		if p.Selected {
+			return p.RatingKey, nil
+		}
+	}
+	return "", nil
 }
