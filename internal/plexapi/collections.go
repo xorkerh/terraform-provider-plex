@@ -239,12 +239,28 @@ func (c *Client) editCollection(ctx context.Context, section, key, title, summar
 	q.Set("title.locked", "1")
 	q.Set("summary.value", summary)
 	q.Set("summary.locked", "1")
-	return c.do(ctx, http.MethodPut, "/library/sections/"+section+"/all", q, nil, nil)
+	err := c.do(ctx, http.MethodPut, "/library/sections/"+section+"/all", q, nil, nil)
+	if errors.Is(err, ErrConflict) {
+		return fmt.Errorf("plex refused the title %q: another collection in this library already has it. "+
+			"(If that one was deleted outside Terraform, Plex keeps its name until Settings > "+
+			"Troubleshooting > Optimize Database.)", title)
+	}
+	return err
 }
 
 // DeleteCollection removes the collection (not the items in it). Already
 // gone counts as success.
+//
+// Plex keeps a deleted collection's title reserved until the database is
+// optimized, so a later collection couldn't be renamed to it (409). To
+// avoid that, the collection is first renamed to something unique. That
+// step is best effort: the delete matters, the rename is a courtesy.
 func (c *Client) DeleteCollection(ctx context.Context, key string) error {
+	if coll, err := c.GetCollection(ctx, key); err == nil {
+		_ = c.editCollection(ctx, fmt.Sprint(coll.SectionID), key, "deleted collection "+key, "")
+	} else if errors.Is(err, ErrNotFound) {
+		return nil
+	}
 	err := c.do(ctx, http.MethodDelete, "/library/collections/"+key, nil, nil, nil)
 	if errors.Is(err, ErrNotFound) {
 		return nil
