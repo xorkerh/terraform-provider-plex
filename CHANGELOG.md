@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New resource `plex_playlist`: regular playlists (an ordered list of
+  items; reordering in Plex shows in the plan and apply puts the order
+  back) and smart ones (a library filter, changed in place). Playlists
+  belong to the account whose token the provider uses.
 - `plex_collection` gains `mode` (library default, hide, hide items, show
   both), `sort` (release date, alphabetical, custom; regular collections
   only) and `poster` (a local image file). `poster_sha1` tracks the

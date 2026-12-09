@@ -39,7 +39,7 @@ output "movie_ids" {
 
 Read-Only:
 
-- `id` (String) The item's rating key: what `plex_collection.items` takes.
+- `id` (String) The item's rating key: what `plex_collection.items` and `plex_playlist.items` take.
 - `title` (String) Title.
 - `type` (String) `movie`, `show`, `artist`...
 - `year` (Number) Release year (0 if Plex doesn't know).
