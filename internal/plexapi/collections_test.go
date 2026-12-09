@@ -48,7 +48,7 @@ func TestCollectionLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("created regular collection %s", key)
-	defer c.DeleteCollection(ctx, key)
+	defer func() { _ = c.DeleteCollection(ctx, key) }()
 
 	in.Title, in.Summary, in.Items = "tf-test-2", "s2", []string{b}
 	if err := c.UpdateCollection(ctx, mid, key, in); err != nil {
@@ -71,7 +71,7 @@ func TestCollectionLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.DeleteCollection(ctx, skey)
+	defer func() { _ = c.DeleteCollection(ctx, skey) }()
 	sgot, err := c.GetCollection(ctx, skey)
 	if err != nil {
 		t.Fatal(err)

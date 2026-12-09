@@ -53,7 +53,7 @@ func libraryURI(machineID, p string) string {
 	return "server://" + machineID + "/com.plexapp.plugins.library" + p
 }
 
-// itemsURI is the URI for a list of items: .../library/metadata/1,2,3
+// itemsURI is the URI for a list of items, e.g. .../library/metadata/1,2,3.
 func itemsURI(machineID string, ids []string) string {
 	return libraryURI(machineID, "/library/metadata/"+strings.Join(ids, ","))
 }
@@ -128,7 +128,7 @@ func (c *Client) CreateCollection(ctx context.Context, machineID string, in Coll
 		return "", err
 	}
 	if len(r.MediaContainer.Metadata) == 0 {
-		return "", errors.New("Plex created the collection but didn't say its id")
+		return "", errors.New("the collection was created, but Plex didn't say its id")
 	}
 	key := r.MediaContainer.Metadata[0].RatingKey
 	if in.Summary != "" {
