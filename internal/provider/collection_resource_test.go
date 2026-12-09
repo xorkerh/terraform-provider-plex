@@ -4,9 +4,13 @@ package provider
 
 import (
 	"context"
+	"crypto/sha1" //nolint:gosec // matches Plex's poster ids
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -27,6 +31,8 @@ func testAccItemsLibrary() string {
 // Regular and smart collections: create, edit, switch kind, import, destroy.
 func TestAccCollectionResource(t *testing.T) {
 	lib := testAccItemsLibrary()
+	poster := testPNG(t)
+	extras := fmt.Sprintf("mode = \"hide_items\"\n  sort = \"alpha\"\n  poster = %q", poster)
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -34,32 +40,42 @@ func TestAccCollectionResource(t *testing.T) {
 		Steps: []resource.TestStep{
 			// 1. Regular with the first item, smart with a filter.
 			{
-				Config: testAccCollectionConfig(lib, "tf-acc Regular", "", "[local.ids[0]]", `"year>>=1900"`),
+				Config: testAccCollectionConfig(lib, "tf-acc Regular", "", "[local.ids[0]]", `"year>>=1900"`, ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("plex_collection.regular", "title", "tf-acc Regular"),
 					resource.TestCheckResourceAttr("plex_collection.regular", "items.#", "1"),
 					resource.TestCheckResourceAttr("plex_collection.smart", "filter", "year>>=1900"),
 					resource.TestCheckNoResourceAttr("plex_collection.smart", "items"),
+					resource.TestCheckResourceAttr("plex_collection.regular", "mode", "default"),
+					resource.TestCheckResourceAttr("plex_collection.regular", "sort", "release"),
+					resource.TestCheckNoResourceAttr("plex_collection.regular", "poster_sha1"),
 				),
 			},
-			// 2. Rename, add a summary, add the second item, change the filter.
+			// 2. Rename, add a summary, add the second item, change the filter;
+			// set mode, sort and a poster.
 			{
-				Config: testAccCollectionConfig(lib, "tf-acc Renamed", "hello", "local.ids", `"year>>=2000"`),
+				Config: testAccCollectionConfig(lib, "tf-acc Renamed", "hello", "local.ids", `"year>>=2000"`, extras),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("plex_collection.regular", "title", "tf-acc Renamed"),
 					resource.TestCheckResourceAttr("plex_collection.regular", "summary", "hello"),
 					resource.TestCheckResourceAttr("plex_collection.regular", "items.#", "2"),
 					resource.TestCheckResourceAttr("plex_collection.smart", "filter", "year>>=2000"),
+					resource.TestCheckResourceAttr("plex_collection.regular", "mode", "hide_items"),
+					resource.TestCheckResourceAttr("plex_collection.regular", "sort", "alpha"),
+					resource.TestCheckResourceAttr("plex_collection.regular", "poster_sha1", testPNGSHA1),
+					resource.TestCheckResourceAttr("plex_collection.smart", "mode", "hide_items"),
 				),
 			},
 			// 3. Import both and check every attribute matches.
-			{ResourceName: "plex_collection.regular", ImportState: true, ImportStateVerify: true},
+			// poster is a local path: Plex only knows the image, not where it came from.
+			{ResourceName: "plex_collection.regular", ImportState: true, ImportStateVerify: true,
+				ImportStateVerifyIgnore: []string{"poster"}},
 			{ResourceName: "plex_collection.smart", ImportState: true, ImportStateVerify: true},
 		},
 	})
 }
 
-func testAccCollectionConfig(lib, title, summary, items, filter string) string {
+func testAccCollectionConfig(lib, title, summary, items, filter, extras string) string {
 	return fmt.Sprintf(`
 data "plex_library_items" "test" { library_id = %[1]q }
 
@@ -72,14 +88,16 @@ resource "plex_collection" "regular" {
   title      = %[2]q
   summary    = %[3]q
   items      = %[4]s
+  %[6]s
 }
 
 resource "plex_collection" "smart" {
   library_id = %[1]q
   title      = "tf-acc Smart"
   filter     = %[5]s
+  mode       = %[7]q
 }
-`, lib, title, summary, items, filter)
+`, lib, title, summary, items, filter, extras, smartMode(extras))
 }
 
 // After destroy, every collection the test made must be gone from Plex.
@@ -98,4 +116,35 @@ func testAccCollectionDestroyed(s *terraform.State) error {
 		}
 	}
 	return nil
+}
+
+// smartMode gives the smart collection a mode only in the step with extras.
+func smartMode(extras string) string {
+	if extras == "" {
+		return "default"
+	}
+	return "hide_items"
+}
+
+// testPNG is a tiny 1x1 red PNG; testPNGSHA1 is its hash, which is the id
+// Plex gives it once uploaded.
+const testPNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+
+var testPNGSHA1 = func() string {
+	b, _ := base64.StdEncoding.DecodeString(testPNGBase64)
+	sum := sha1.Sum(b) //nolint:gosec // matches Plex's poster ids
+	return hex.EncodeToString(sum[:])
+}()
+
+func testPNG(t *testing.T) string {
+	t.Helper()
+	b, err := base64.StdEncoding.DecodeString(testPNGBase64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "poster.png")
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

@@ -57,7 +57,10 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		u += "?" + query.Encode()
 	}
 	var reqBody io.Reader
-	if in != nil {
+	raw, isRaw := in.([]byte) // a file (poster upload), sent as is
+	if isRaw {
+		reqBody = bytes.NewReader(raw)
+	} else if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return fmt.Errorf("%s %s: encoding JSON: %w", method, path, err)
@@ -74,7 +77,9 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	req.Header.Set("X-Plex-Client-Identifier", "terraform-provider-plex")
 	req.Header.Set("User-Agent", c.UserAgent)
 
-	if in != nil {
+	if isRaw {
+		req.Header.Set("Content-Type", "application/octet-stream")
+	} else if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := c.HTTPClient.Do(req)

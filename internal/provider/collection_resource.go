@@ -25,6 +25,7 @@ var (
 	_ resource.ResourceWithConfigure      = &CollectionResource{}
 	_ resource.ResourceWithValidateConfig = &CollectionResource{}
 	_ resource.ResourceWithImportState    = &CollectionResource{}
+	_ resource.ResourceWithModifyPlan     = &CollectionResource{}
 )
 
 // NewCollectionResource is what provider.go registers.
@@ -43,6 +44,11 @@ type CollectionResourceModel struct {
 	Summary   types.String `tfsdk:"summary"`
 	Items     types.Set    `tfsdk:"items"`
 	Filter    types.String `tfsdk:"filter"`
+
+	Mode       types.String `tfsdk:"mode"`
+	Sort       types.String `tfsdk:"sort"`
+	Poster     types.String `tfsdk:"poster"`
+	PosterSHA1 types.String `tfsdk:"poster_sha1"`
 }
 
 func (r *CollectionResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -93,6 +99,32 @@ func (r *CollectionResource) Schema(ctx context.Context, req resource.SchemaRequ
 					"Switching between a regular and a smart collection makes a new one.",
 				)},
 			},
+			"mode": schema.StringAttribute{
+				MarkdownDescription: "Plex's Collection Mode: " + quoted(choiceNames(collectionModes)) + ". " +
+					"`hide` hides the collection itself; `hide_items` shows the collection in place of the movies in it; " +
+					"`show_items` shows both. `default` follows the library's own setting.",
+				Optional: true,
+				Computed: true,
+				Default:  stringdefault.StaticString("default"),
+			},
+			"sort": schema.StringAttribute{
+				MarkdownDescription: "Order inside the collection: " + quoted(choiceNames(collectionSorts)) + ". " +
+					"`custom` keeps the order you drag them into in Plex. Regular collections only: " +
+					"a smart collection's order comes from its filter.",
+				Optional: true,
+				Computed: true,
+				Default:  stringdefault.StaticString("release"),
+			},
+			"poster": schema.StringAttribute{
+				MarkdownDescription: "Path to an image file (JPEG or PNG) to use as the poster. " +
+					"Changing the file, or someone picking another poster in Plex, shows up in the plan. " +
+					"Removing this leaves the current poster in place.",
+				Optional: true,
+			},
+			"poster_sha1": schema.StringAttribute{
+				MarkdownDescription: "SHA-1 of the uploaded poster in use, or null if it's Plex's own.",
+				Computed:            true,
+			},
 			"filter": schema.StringAttribute{
 				MarkdownDescription: "Smart collection: a Plex library filter, `field=value` pairs joined with `&`. " +
 					"`>>=` means at least, `<<=` at most. Examples: `year>>=2000`, `title=Star Wars`, " +
@@ -116,6 +148,12 @@ func (r *CollectionResource) ValidateConfig(ctx context.Context, req resource.Va
 	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() || m.Items.IsUnknown() || m.Filter.IsUnknown() {
 		return
+	}
+	checkChoice(collectionModes, "mode", m.Mode, &resp.Diagnostics)
+	checkChoice(collectionSorts, "sort", m.Sort, &resp.Diagnostics)
+	if !m.Sort.IsNull() && !m.Filter.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("sort"), "Smart collections can't be sorted here",
+			"A smart collection's order comes from its filter; Plex refuses a sort for it. Remove sort.")
 	}
 	hasItems := !m.Items.IsNull()
 	hasFilter := !m.Filter.IsNull()
@@ -193,6 +231,7 @@ func (r *CollectionResource) Create(ctx context.Context, req resource.CreateRequ
 		resp.Diagnostics.AddError("Creating collection", err.Error())
 		return
 	}
+	r.applyExtras(ctx, &plan, nil, &resp.Diagnostics)
 	r.readInto(ctx, &plan, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -223,6 +262,7 @@ func (r *CollectionResource) readInto(ctx context.Context, m *CollectionResource
 	m.LibraryID = types.StringValue(fmt.Sprint(c.SectionID))
 	m.Title = types.StringValue(c.Title)
 	m.Summary = types.StringValue(c.Summary)
+	r.readExtras(ctx, m, c, diags)
 	if c.IsSmart() {
 		m.Filter = types.StringValue(c.Filter())
 		m.Items = types.SetNull(types.StringType)
@@ -260,6 +300,7 @@ func (r *CollectionResource) Update(ctx context.Context, req resource.UpdateRequ
 		resp.Diagnostics.AddError("Updating collection", err.Error())
 		return
 	}
+	r.applyExtras(ctx, &plan, &state, &resp.Diagnostics)
 	r.readInto(ctx, &plan, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
