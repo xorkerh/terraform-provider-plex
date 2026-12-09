@@ -26,6 +26,7 @@ type Share struct {
 	ID                int             `json:"id"`
 	MachineIdentifier string          `json:"machineIdentifier"`
 	InvitedID         int             `json:"invitedId"`
+	InvitedEmail      string          `json:"invitedEmail"`
 	AllLibraries      bool            `json:"allLibraries"`
 	Libraries         []SharedLibrary `json:"libraries"`
 	Accepted          bool            `json:"accepted"`
@@ -34,38 +35,39 @@ type Share struct {
 	} `json:"invited"`
 }
 
-// ListShares returns the accepted shares of ONE server, by machine ID.
-// plex.tv answers with every server the account owns, so we filter: a
-// provider pointed at blue never even sees production's shares.
-func (c *Client) ListShares(ctx context.Context, machineID string) ([]Share, error) {
-	var all []Share
-	if err := c.get(ctx, sharedServersURL, &all); err != nil {
-		return nil, err
-	}
-	var mine []Share
-	for _, s := range all {
-		if s.MachineIdentifier == machineID {
-			mine = append(mine, s)
-		}
-	}
-	return mine, nil
-}
-
-// Invites the person hasn't accepted yet live on a separate list.
+// Accepted shares and not-yet-accepted invites live on separate lists.
 const pendingSharesURL = "https://clients.plex.tv/api/v2/shared_servers/owned/pending"
 
-// GetShare finds one share by id, accepted or still pending. ErrNotFound
-// means it's gone: removed by hand, or the person declined.
-func (c *Client) GetShare(ctx context.Context, machineID string, id int) (*Share, error) {
+// ListShares returns every share of ONE server, by machine ID: accepted
+// ones first, then invites still waiting. plex.tv answers with every server
+// the account owns, so we filter: a provider pointed at blue never even
+// sees production's shares.
+func (c *Client) ListShares(ctx context.Context, machineID string) ([]Share, error) {
+	var mine []Share
 	for _, u := range []string{sharedServersURL, pendingSharesURL} {
 		var all []Share
 		if err := c.get(ctx, u, &all); err != nil {
 			return nil, err
 		}
 		for _, s := range all {
-			if s.ID == id && s.MachineIdentifier == machineID {
-				return &s, nil
+			if s.MachineIdentifier == machineID {
+				mine = append(mine, s)
 			}
+		}
+	}
+	return mine, nil
+}
+
+// GetShare finds one share by id, accepted or still pending. ErrNotFound
+// means it's gone: removed by hand, or the person declined.
+func (c *Client) GetShare(ctx context.Context, machineID string, id int) (*Share, error) {
+	shares, err := c.ListShares(ctx, machineID)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range shares {
+		if s.ID == id {
+			return &s, nil
 		}
 	}
 	return nil, ErrNotFound

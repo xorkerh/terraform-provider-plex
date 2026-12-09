@@ -97,6 +97,7 @@ func (p *PlexProvider) DataSources(ctx context.Context) []func() datasource.Data
 	return []func() datasource.DataSource{
 		NewServerDataSource,
 		NewLibrariesDataSource,
+		NewSharedUsersDataSource,
 	}
 }
 
