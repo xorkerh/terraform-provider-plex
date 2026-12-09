@@ -4,6 +4,7 @@ package plexapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 )
@@ -120,13 +121,41 @@ func (c *Client) CreateShare(ctx context.Context, machineID string, in ShareInpu
 		"sharing_settings": map[string]any{},
 	}
 	var r struct {
-		ID int `xml:"id,attr"`
+		SharedServer struct {
+			ID int `xml:"id,attr"`
+		}
 	}
 	if err := c.do(ctx, http.MethodPost, shareURL(machineID), nil, body, &r); err != nil {
 		return 0, err
 	}
-	if r.ID == 0 {
+	if r.SharedServer.ID == 0 {
 		return 0, fmt.Errorf("invite sent, but plex.tv's reply had no share id")
 	}
-	return r.ID, nil
+	return r.SharedServer.ID, nil
+}
+
+// UpdateShare changes which libraries an existing share includes.
+func (c *Client) UpdateShare(ctx context.Context, machineID string, id int, libraryKeys []int) error {
+	libIDs, err := c.plexIDs(ctx, machineID, libraryKeys)
+	if err != nil {
+		return err
+	}
+	body := map[string]any{
+		"server_id": machineID,
+		"shared_server": map[string]any{
+			"library_section_ids": libIDs,
+		},
+	}
+	return c.do(ctx, http.MethodPut, fmt.Sprintf("%s/%d", shareURL(machineID), id), nil, body, nil)
+}
+
+// DeleteShare removes this ONE server's share. It deliberately doesn't use
+// plex.tv's "remove friend" call, which would cut the person off every
+// server the account owns. Already gone counts as success.
+func (c *Client) DeleteShare(ctx context.Context, machineID string, id int) error {
+	err := c.do(ctx, http.MethodDelete, fmt.Sprintf("%s/%d", shareURL(machineID), id), nil, nil, nil)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }
