@@ -25,7 +25,7 @@ func TestAccLibraryResource(t *testing.T) {
 		Steps: []resource.TestStep{
 			// 1. Create, leaving agent/scanner/language to the defaults.
 			{
-				Config: testAccLibraryConfig("tf-acc Movies", `"/media/scratchlib"`),
+				Config: testAccLibraryConfig("tf-acc Movies", `"/media/scratchlib"`, ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("plex_library.test", "name", "tf-acc Movies"),
 					resource.TestCheckResourceAttr("plex_library.test", "agent", "tv.plex.agents.movie"),
@@ -39,31 +39,50 @@ func TestAccLibraryResource(t *testing.T) {
 			// 2. Rename and add a folder, listed in the "wrong" order on purpose:
 			//    Plex sorts them, and the set means that's not a diff.
 			{
-				Config: testAccLibraryConfig("tf-acc Renamed", `"/media/scratchlib", "/media/scratch2"`),
+				Config: testAccLibraryConfig("tf-acc Renamed", `"/media/scratchlib", "/media/scratch2"`, ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("plex_library.test", "name", "tf-acc Renamed"),
 					resource.TestCheckResourceAttr("plex_library.test", "locations.#", "2"),
 					resource.TestCheckTypeSetElemAttr("plex_library.test", "locations.*", "/media/scratch2"),
 				),
 			},
-			// 3. Import by key and check every attribute matches.
+			// 3. Manage two settings.
 			{
-				ResourceName:      "plex_library.test",
-				ImportState:       true,
-				ImportStateVerify: true,
+				Config: testAccLibraryConfig("tf-acc Renamed", `"/media/scratchlib", "/media/scratch2"`,
+					`settings = { hidden = "1", enableCinemaTrailers = "false" }`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("plex_library.test", "settings.%", "2"),
+					resource.TestCheckResourceAttr("plex_library.test", "settings.hidden", "1"),
+					resource.TestCheckResourceAttr("plex_library.test", "settings.enableCinemaTrailers", "false"),
+				),
+			},
+			// 4. Change one. (Plex's own default for hidden is "0".)
+			{
+				Config: testAccLibraryConfig("tf-acc Renamed", `"/media/scratchlib", "/media/scratch2"`,
+					`settings = { hidden = "2", enableCinemaTrailers = "false" }`),
+				Check: resource.TestCheckResourceAttr("plex_library.test", "settings.hidden", "2"),
+			},
+			// 5. Import by key and check every attribute matches. Import can't
+			//    know which settings you manage, so settings is skipped.
+			{
+				ResourceName:            "plex_library.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"settings"},
 			},
 		},
 	})
 }
 
-func testAccLibraryConfig(name, locations string) string {
+func testAccLibraryConfig(name, locations, extra string) string {
 	return fmt.Sprintf(`
 resource "plex_library" "test" {
   name      = %q
   type      = "movie"
   locations = [%s]
+  %s
 }
-`, name, locations)
+`, name, locations, extra)
 }
 
 // After destroy, every library the test made must be gone from Plex.

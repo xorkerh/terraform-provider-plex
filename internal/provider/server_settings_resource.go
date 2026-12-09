@@ -118,7 +118,7 @@ func (r *ServerSettingsResource) ModifyPlan(ctx context.Context, req resource.Mo
 		at := path.Root("settings").AtMapKey(name)
 		p, ok := byID[name]
 		if !ok {
-			resp.Diagnostics.AddAttributeError(at, "Unknown Plex setting", unknownSettingHelp(name, prefs))
+			resp.Diagnostics.AddAttributeError(at, "Unknown Plex setting", unknownSettingHelp(name, prefs, serverSettingsLister))
 			continue
 		}
 		if problem := checkValue(p, v.ValueString()); problem != "" {
@@ -162,13 +162,17 @@ func checkValue(p plexapi.Pref, value string) string {
 
 // unknownSettingHelp suggests the right spelling when only the case is off
 // (Plex's names are a mix: FriendlyName, secureConnections...).
-func unknownSettingHelp(name string, prefs []plexapi.Pref) string {
+const serverSettingsLister = "The plex_server_settings data source lists every name."
+
+// The lister argument says where to find the valid names, such as
+// serverSettingsLister.
+func unknownSettingHelp(name string, prefs []plexapi.Pref, lister string) string {
 	for _, p := range prefs {
 		if strings.EqualFold(p.ID, name) {
 			return fmt.Sprintf("Plex has no setting %q. Did you mean %q? Names are case-sensitive.", name, p.ID)
 		}
 	}
-	return fmt.Sprintf("Plex has no setting %q. The plex_server_settings data source lists every name.", name)
+	return fmt.Sprintf("Plex has no setting %q. %s", name, lister)
 }
 
 func (r *ServerSettingsResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -296,7 +300,7 @@ func (r *ServerSettingsResource) ImportState(ctx context.Context, req resource.I
 	}
 	if len(missing) > 0 {
 		sort.Strings(missing)
-		resp.Diagnostics.AddError("Unknown Plex setting", unknownSettingHelp(missing[0], prefs))
+		resp.Diagnostics.AddError("Unknown Plex setting", unknownSettingHelp(missing[0], prefs, serverSettingsLister))
 		return
 	}
 	srv, err := r.client.GetServer(ctx)

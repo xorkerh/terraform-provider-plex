@@ -102,6 +102,7 @@ func (p *PlexProvider) DataSources(ctx context.Context) []func() datasource.Data
 		NewSharedUsersDataSource,
 		NewServerSettingsDataSource,
 		NewLibraryItemsDataSource,
+		NewLibrarySettingsDataSource,
 	}
 }
 
