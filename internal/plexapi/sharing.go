@@ -28,6 +28,7 @@ type Share struct {
 	InvitedID         int             `json:"invitedId"`
 	AllLibraries      bool            `json:"allLibraries"`
 	Libraries         []SharedLibrary `json:"libraries"`
+	Accepted          bool            `json:"accepted"`
 	Invited           struct {
 		Username string `json:"username"`
 	} `json:"invited"`
@@ -48,6 +49,26 @@ func (c *Client) ListShares(ctx context.Context, machineID string) ([]Share, err
 		}
 	}
 	return mine, nil
+}
+
+// Invites the person hasn't accepted yet live on a separate list.
+const pendingSharesURL = "https://clients.plex.tv/api/v2/shared_servers/owned/pending"
+
+// GetShare finds one share by id, accepted or still pending. ErrNotFound
+// means it's gone: removed by hand, or the person declined.
+func (c *Client) GetShare(ctx context.Context, machineID string, id int) (*Share, error) {
+	for _, u := range []string{sharedServersURL, pendingSharesURL} {
+		var all []Share
+		if err := c.get(ctx, u, &all); err != nil {
+			return nil, err
+		}
+		for _, s := range all {
+			if s.ID == id && s.MachineIdentifier == machineID {
+				return &s, nil
+			}
+		}
+	}
+	return nil, ErrNotFound
 }
 
 // plex.tv's view of one of our servers. Answers XML only.
@@ -77,11 +98,12 @@ func (c *Client) libraryIDs(ctx context.Context, machineID string) (map[int]int,
 // ShareInput is what an invite sends: who, and which libraries. Libraries
 // are local section keys, the same numbers plex_library uses.
 type ShareInput struct {
-	Username    string
-	LibraryKeys []int
+	Username     string
+	AllLibraries bool
+	LibraryKeys  []int
 }
 
-// sharedServersURL is one server's share list on plex.tv: POST invites,
+// shareURL is one server's share list on plex.tv: POST invites,
 // and .../{id} is a single share (PUT changes it, DELETE removes it).
 func shareURL(machineID string) string {
 	return plexTVServerURL + machineID + "/shared_servers"
@@ -105,10 +127,23 @@ func (c *Client) plexIDs(ctx context.Context, machineID string, keys []int) ([]i
 	return out, nil
 }
 
+// sectionIDs is what goes in library_section_ids: plex.tv's ids for the
+// chosen libraries, or an empty list, which plex.tv should read as "all
+// libraries, including ones added later" (the live test checks this).
+func (c *Client) sectionIDs(ctx context.Context, machineID string, in ShareInput) ([]int, error) {
+	if in.AllLibraries {
+		return []int{}, nil
+	}
+	if len(in.LibraryKeys) == 0 {
+		return nil, fmt.Errorf("no libraries chosen: set AllLibraries or LibraryKeys")
+	}
+	return c.plexIDs(ctx, machineID, in.LibraryKeys)
+}
+
 // CreateShare invites a user to this server and returns the new share's
 // id. The reply also carries an accessToken, so it is never logged.
 func (c *Client) CreateShare(ctx context.Context, machineID string, in ShareInput) (int, error) {
-	libIDs, err := c.plexIDs(ctx, machineID, in.LibraryKeys)
+	libIDs, err := c.sectionIDs(ctx, machineID, in)
 	if err != nil {
 		return 0, err
 	}
@@ -135,8 +170,8 @@ func (c *Client) CreateShare(ctx context.Context, machineID string, in ShareInpu
 }
 
 // UpdateShare changes which libraries an existing share includes.
-func (c *Client) UpdateShare(ctx context.Context, machineID string, id int, libraryKeys []int) error {
-	libIDs, err := c.plexIDs(ctx, machineID, libraryKeys)
+func (c *Client) UpdateShare(ctx context.Context, machineID string, id int, in ShareInput) error {
+	libIDs, err := c.sectionIDs(ctx, machineID, in)
 	if err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ package plexapi
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 )
@@ -43,12 +44,28 @@ func TestShareLifecycle(t *testing.T) {
 			t.Errorf("cleanup: %v", err)
 		}
 	})
+	s, err := c.GetShare(ctx, mid, id)
+	if err != nil {
+		t.Fatalf("new share not found: %v", err)
+	}
+	t.Logf("found it: accepted=%v all=%v libraries=%d", s.Accepted, s.AllLibraries, len(s.Libraries))
 
-	if err := c.UpdateShare(ctx, mid, id, []int{1, 16}); err != nil {
+	if err := c.UpdateShare(ctx, mid, id, ShareInput{AllLibraries: true}); err != nil {
 		t.Fatal(err)
 	}
+	if s, err = c.GetShare(ctx, mid, id); err != nil {
+		t.Fatal(err)
+	}
+	if !s.AllLibraries {
+		t.Errorf("asked for all libraries, plex.tv says allLibraries=false (%d libraries)",
+			len(s.Libraries))
+	}
+
 	if err := c.DeleteShare(ctx, mid, id); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := c.GetShare(ctx, mid, id); !errors.Is(err, ErrNotFound) {
+		t.Errorf("after delete, GetShare said %v, want ErrNotFound", err)
 	}
 	// A second delete must also succeed: already gone counts as done.
 	if err := c.DeleteShare(ctx, mid, id); err != nil {
