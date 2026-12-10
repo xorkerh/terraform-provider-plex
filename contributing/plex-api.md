@@ -44,12 +44,13 @@ library section key or an item's rating key.
 - A library deleted outside your tool gives `404` on delete. Treat that as
   success.
 
-## Settings (server and library)
+## Settings (server, library and item)
 
 | What | Call |
 |---|---|
 | Server settings | `GET /:/prefs`, `PUT /:/prefs?Name=value&Other=value` |
 | One library's settings | `GET /library/sections/{key}/prefs`, `PUT` the same way |
+| One item's settings | `GET /library/metadata/{key}?includePreferences=1` (they're under `Preferences.Setting`), `PUT /library/metadata/{key}/prefs?Name=value` |
 
 - Each setting comes with its type, current value, default, and for
   pick-one settings an `enumValues` list (`value:label|value:label`).
@@ -59,6 +60,18 @@ library section key or an item's rating key.
   multi-setting `PUT` is all or nothing. That's useful: nothing is ever
   half applied.
 - Which library settings exist depends on the library's type and agent.
+- **Item settings** (Edit → Advanced in the web app): a show has
+  `showOrdering`, `episodeSort`, `flattenSeasons`, the two auto-delete
+  ones, `languageOverride`, `useOriginalTitle`,
+  `enableCreditsMarkerGeneration` and the audio/subtitle language ones; a
+  season has only the language ones; an episode, or a movie in an
+  agent-less library, has none. `GET /library/metadata/{key}/prefs` is a
+  `404`: read them with `includePreferences=1`.
+- `showOrdering`'s choices (`tmdbAiring`, `tvdbAiring`, `tvdbAbsolute`;
+  `""` = library default) are only listed for a show matched to an agent.
+  On an unmatched show `enumValues` is empty and **every `PUT` that
+  includes `showOrdering` answers `500` even though the value is stored**.
+  Read back rather than trusting the status.
 
 ## Collections
 

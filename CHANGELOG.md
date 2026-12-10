@@ -7,8 +7,13 @@
   uploaded from a file. A changed file, or someone picking another image
   in Plex, shows in the plan. Each one is locked against refreshes.
   Removing one puts back what the item had before.
+- New `plex_item_settings` resource: an item's own settings from Edit →
+  Advanced, most usefully a show's episode ordering (`showOrdering`), plus
+  episode sort, hiding seasons, preferred languages and auto-delete. Names
+  and values are checked at plan time against the item's own list.
+  Removing a setting puts back what it was before.
 - Notes on Plex's API: backgrounds and theme music, the `upload://art/`
-  id, and how to undo an upload.
+  id, and how to undo an upload; item settings and the `showOrdering` 500.
 
 ## v1.2.0 (2026-12-10)
 

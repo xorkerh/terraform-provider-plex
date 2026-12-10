@@ -4,6 +4,7 @@ package plexapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -118,4 +119,39 @@ func (c *Client) setPrefsAt(ctx context.Context, p string, values map[string]str
 		q.Set(k, v)
 	}
 	return c.do(ctx, http.MethodPut, p, q, nil, nil)
+}
+
+// ListItemPrefs returns one item's own settings: for a show that's
+// showOrdering, episodeSort, flattenSeasons and friends; a season has only
+// the language ones; episodes and agent-less movies have none.
+func (c *Client) ListItemPrefs(ctx context.Context, key string) ([]Pref, error) {
+	if _, err := strconv.Atoi(key); err != nil {
+		return nil, fmt.Errorf("item id %q: must be a number (a rating key)", key)
+	}
+	var r struct {
+		MediaContainer struct {
+			Metadata []struct {
+				Preferences struct {
+					Setting []Pref `json:"Setting"`
+				} `json:"Preferences"`
+			} `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	q := url.Values{"includePreferences": {"1"}}
+	if err := c.do(ctx, http.MethodGet, "/library/metadata/"+key, q, nil, &r); err != nil {
+		return nil, err
+	}
+	if len(r.MediaContainer.Metadata) == 0 {
+		return nil, ErrNotFound
+	}
+	return r.MediaContainer.Metadata[0].Preferences.Setting, nil
+}
+
+// SetItemPrefs changes several of an item's settings in one request. An
+// unknown name fails the lot (400); values aren't checked. Setting
+// showOrdering on a show that isn't matched to an agent answers 500 even
+// though the value is stored, so callers should read back rather than
+// trust the status alone.
+func (c *Client) SetItemPrefs(ctx context.Context, key string, values map[string]string) error {
+	return c.setPrefsAt(ctx, "/library/metadata/"+key+"/prefs", values)
 }
