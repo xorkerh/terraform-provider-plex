@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,40 @@ type Client struct {
 	UserAgent  string
 
 	webhookMu sync.Mutex // plex.tv replaces the whole webhook list on each write
+
+	// retryDelay is how long to wait before try n+1 (n starts at 1). Tests
+	// set it to return 0; nil means the defaults in retryWait.
+	retryDelay func(n int) time.Duration
+}
+
+// Requests are tried up to maxTries times when Plex or plex.tv has a hiccup.
+const maxTries = 3
+
+// retryable says whether an answer (or a failed connection, status 0) is
+// worth another try. A POST can create something, so it's only retried when
+// the server clearly refused it (429, 503); a 502 or 504 from a proxy might
+// mean it was done anyway. GET, PUT and DELETE are safe to repeat.
+func retryable(method string, status int) bool {
+	if method == http.MethodPost {
+		return status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable
+	}
+	switch status {
+	case 0, http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
+}
+
+// retryWait is the pause before try n+1: Plex's Retry-After if it sent one
+// (capped at 30 s), otherwise 1 s, then 3 s.
+func (c *Client) retryWait(n int, retryAfter string) time.Duration {
+	if c.retryDelay != nil {
+		return c.retryDelay(n)
+	}
+	if secs, err := strconv.Atoi(retryAfter); err == nil && secs >= 0 {
+		return min(time.Duration(secs)*time.Second, 30*time.Second)
+	}
+	return []time.Duration{time.Second, 3 * time.Second}[min(n, 2)-1]
 }
 
 // New returns a client with sane timeouts.
@@ -59,20 +94,40 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
-	var reqBody io.Reader
+	var payload []byte
 	raw, isRaw := in.([]byte) // a file (poster upload), sent as is
 	if isRaw {
-		reqBody = bytes.NewReader(raw)
+		payload = raw
 	} else if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return fmt.Errorf("%s %s: encoding JSON: %w", method, path, err)
 		}
-		reqBody = bytes.NewReader(b)
+		payload = b
+	}
+	for n := 1; ; n++ {
+		status, retryAfter, err := c.doOnce(ctx, method, path, u, payload, in != nil, isRaw, out)
+		if err == nil || n >= maxTries || !retryable(method, status) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(c.retryWait(n, retryAfter)):
+		}
+	}
+}
+
+// doOnce sends the request once. It returns the HTTP status (0 if there was
+// no answer at all) and Retry-After, so do can decide whether to try again.
+func (c *Client) doOnce(ctx context.Context, method, path, u string, payload []byte, hasBody, isRaw bool, out any) (int, string, error) {
+	var reqBody io.Reader
+	if hasBody {
+		reqBody = bytes.NewReader(payload)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, reqBody)
 	if err != nil {
-		return err
+		return -1, "", err
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("X-Plex-Token", c.Token)
@@ -82,39 +137,44 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 
 	if isRaw {
 		req.Header.Set("Content-Type", "application/octet-stream")
-	} else if in != nil {
+	} else if hasBody {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s %s: %w", method, path, err)
+		status := 0
+		if ctx.Err() != nil {
+			status = -1 // cancelled or timed out by Terraform: don't retry
+		}
+		return status, "", fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	defer resp.Body.Close()
 
+	st := resp.StatusCode
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	switch {
-	case resp.StatusCode == http.StatusUnauthorized:
-		return fmt.Errorf("%s %s: 401 unauthorized (is the Plex token right, and does this account own the server?)", method, path)
-	case resp.StatusCode == http.StatusNotFound:
-		return fmt.Errorf("%s %s: %w", method, path, ErrNotFound)
-	case resp.StatusCode == http.StatusConflict:
-		return fmt.Errorf("%s %s: %w", method, path, ErrConflict)
-	case resp.StatusCode >= 300:
-		return fmt.Errorf("%s %s: HTTP %d: %.200s", method, path, resp.StatusCode, body)
+	case st == http.StatusUnauthorized:
+		return st, "", fmt.Errorf("%s %s: 401 unauthorized (is the Plex token right, and does this account own the server?)", method, path)
+	case st == http.StatusNotFound:
+		return st, "", fmt.Errorf("%s %s: %w", method, path, ErrNotFound)
+	case st == http.StatusConflict:
+		return st, "", fmt.Errorf("%s %s: %w", method, path, ErrConflict)
+	case st >= 300:
+		return st, resp.Header.Get("Retry-After"), fmt.Errorf("%s %s: HTTP %d: %.200s", method, path, st, body)
 	}
 	if out == nil {
-		return nil
+		return st, "", nil
 	}
 	if strings.Contains(resp.Header.Get("Content-Type"), "xml") {
 		if err := xml.Unmarshal(body, out); err != nil {
-			return fmt.Errorf("%s %s: decoding XML: %w", method, path, err)
+			return st, "", fmt.Errorf("%s %s: decoding XML: %w", method, path, err)
 		}
-		return nil
+		return st, "", nil
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("%s %s: decoding JSON: %w", method, path, err)
+		return st, "", fmt.Errorf("%s %s: decoding JSON: %w", method, path, err)
 	}
-	return nil
+	return st, "", nil
 }
 
 // get is shorthand for a GET with no parameters.

@@ -18,7 +18,18 @@ import (
 // Runs against plex-blue only: creates a library, renames it and adds a
 // folder, imports it, then destroys it and checks Plex really deleted it.
 func TestAccLibraryResource(t *testing.T) {
-	resource.Test(t, resource.TestCase{
+	resource.Test(t, libraryTestCase(t))
+}
+
+// The same steps against the fake Plex in internal/fakeplex: runs with plain
+// `go test`, no Plex server needed.
+func TestLibraryResource_fake(t *testing.T) {
+	useFakePlex(t)
+	resource.UnitTest(t, libraryTestCase(t))
+}
+
+func libraryTestCase(t *testing.T) resource.TestCase {
+	return resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccLibraryDestroyed,
@@ -71,7 +82,7 @@ func TestAccLibraryResource(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"settings"},
 			},
 		},
-	})
+	}
 }
 
 func testAccLibraryConfig(name, locations, extra string) string {

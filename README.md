@@ -42,8 +42,14 @@ Requires Go and Terraform.
 
 ```sh
 go install .          # builds into $GOPATH/bin
+go test ./...         # unit tests and fake-Plex tests: no Plex server needed
 make testacc          # acceptance tests: needs PLEX_URL + PLEX_TOKEN for a THROWAWAY server
 ```
+
+`go test ./...` runs against a small in-memory fake Plex (`internal/fakeplex`)
+that covers the server, libraries and library settings, so you can check most
+changes without a Plex server. If you add an API call, teaching the fake about
+it lets your tests run there too.
 
 Point `~/.terraformrc` `dev_overrides` at `$GOPATH/bin` to use the local build.
 
