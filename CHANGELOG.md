@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.8.0 (2026-12-09)
 
 - New resource `plex_managed_user` and data source `plex_home_users`: Plex
   Home managed users (profiles with no login of their own, e.g. a child's),
