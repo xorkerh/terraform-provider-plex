@@ -145,6 +145,19 @@ func (c *Client) CreateCollection(ctx context.Context, machineID string, in Coll
 	return key, nil
 }
 
+// ListCollections returns every collection in a library.
+func (c *Client) ListCollections(ctx context.Context, section string) ([]Collection, error) {
+	var r struct {
+		MediaContainer struct {
+			Metadata []Collection `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.get(ctx, "/library/sections/"+section+"/collections", &r); err != nil {
+		return nil, err
+	}
+	return r.MediaContainer.Metadata, nil
+}
+
 // GetCollection returns one collection, or ErrNotFound.
 func (c *Client) GetCollection(ctx context.Context, key string) (*Collection, error) {
 	var r struct {

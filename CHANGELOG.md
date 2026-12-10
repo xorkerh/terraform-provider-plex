@@ -8,6 +8,16 @@
   (activity views, "More Ways To Watch", other services' availability,
   friends' activity). Each row offers the same choices as the web app,
   checked at plan time. Removing a row puts back what it was before.
+- New `plex_collection` and `plex_playlist` data sources: find an
+  existing collection or playlist by title (case doesn't matter) without
+  managing it, with its id, kind, summary and current items. The playlist
+  one can look among a managed user's playlists too.
+- `plex_server_settings` now has an acceptance test (create, drift,
+  import, releasing a setting, bad values and names).
+- Every resource's import now has a test that a made-up id is refused
+  ("Cannot import non-existent remote object"). Importing
+  `plex_item_settings` for an item that doesn't exist now says so plainly
+  instead of showing the raw API error.
 - Notes on Plex's API: online media sources (`opt_outs`), their defaults,
   and that plex.tv takes any key.
 
