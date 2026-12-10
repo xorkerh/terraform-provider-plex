@@ -37,5 +37,5 @@ Read-Only:
 - `accepted` (Boolean) Whether they've accepted the invite.
 - `all_libraries` (Boolean) Whether they get every library, including ones added later.
 - `id` (String) plex.tv's share id: what `terraform import` takes.
-- `library_ids` (List of String) Section keys of the libraries they can see.
+- `library_ids` (Set of String) Section keys of the libraries they can see.
 - `username` (String) Their Plex username, or the email the invite went to if they haven't accepted yet.

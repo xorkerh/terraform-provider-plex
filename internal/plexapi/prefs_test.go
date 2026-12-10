@@ -50,3 +50,13 @@ func TestPrefsRoundTrip(t *testing.T) {
 		t.Errorf("restore: got %q, want %q", got, before.ValueString())
 	}
 }
+
+func TestChoiceLabels(t *testing.T) {
+	got := Pref{EnumValues: "0:Never|1:Every day: at night"}.ChoiceLabels()
+	if len(got) != 2 || got["0"] != "Never" || got["1"] != "Every day: at night" {
+		t.Errorf("ChoiceLabels = %v", got)
+	}
+	if got := (Pref{}).ChoiceLabels(); got == nil || len(got) != 0 {
+		t.Errorf("no choices: %v", got)
+	}
+}

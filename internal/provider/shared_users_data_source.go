@@ -68,7 +68,7 @@ func (d *SharedUsersDataSource) Schema(ctx context.Context, req datasource.Schem
 							MarkdownDescription: "Whether they get every library, including ones added later.",
 							Computed:            true,
 						},
-						"library_ids": schema.ListAttribute{
+						"library_ids": schema.SetAttribute{
 							MarkdownDescription: "Section keys of the libraries they can see.",
 							Computed:            true,
 							ElementType:         types.StringType,

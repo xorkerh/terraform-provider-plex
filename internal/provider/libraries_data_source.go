@@ -74,8 +74,8 @@ func (d *LibrariesDataSource) Schema(ctx context.Context, req datasource.SchemaR
 						"scanner":  computed("Scanner."),
 						"language": computed("Metadata language."),
 						"uuid":     computed("Library UUID."),
-						// A plain list of strings: the library's folders.
-						"locations": schema.ListAttribute{
+						// A plain set of strings: the library's folders.
+						"locations": schema.SetAttribute{
 							MarkdownDescription: "Folders this library scans.",
 							Computed:            true,
 							ElementType:         types.StringType,

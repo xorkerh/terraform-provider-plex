@@ -19,7 +19,7 @@ func TestAccLibrariesDataSource(t *testing.T) {
 				resource.TestCheckResourceAttr("data.plex_libraries.all", "id", "libraries"),
 				resource.TestCheckResourceAttrSet("data.plex_libraries.all", "libraries.0.id"),
 				resource.TestCheckResourceAttrSet("data.plex_libraries.all", "libraries.0.title"),
-				resource.TestCheckResourceAttrSet("data.plex_libraries.all", "libraries.0.locations.0"),
+				resource.TestCheckResourceAttrSet("data.plex_libraries.all", "libraries.0.locations.#"),
 			),
 		}},
 	})

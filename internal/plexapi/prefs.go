@@ -61,6 +61,20 @@ func (p Pref) Choices() []string {
 	return out
 }
 
+// ChoiceLabels maps each allowed value of a pick-one setting to the label
+// Plex shows for it. It's empty, not nil, for other settings.
+func (p Pref) ChoiceLabels() map[string]string {
+	out := map[string]string{}
+	if p.EnumValues == "" {
+		return out
+	}
+	for _, pair := range strings.Split(p.EnumValues, "|") {
+		value, label, _ := strings.Cut(pair, ":")
+		out[value] = label
+	}
+	return out
+}
+
 // ListPrefs returns every server setting.
 func (c *Client) ListPrefs(ctx context.Context) ([]Pref, error) {
 	return c.listPrefsAt(ctx, "/:/prefs")

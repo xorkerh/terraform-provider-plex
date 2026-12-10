@@ -30,13 +30,13 @@ type LibrarySettingsDataSourceModel struct {
 }
 
 type LibrarySettingInfo struct {
-	Name    types.String `tfsdk:"name"`
-	Label   types.String `tfsdk:"label"`
-	Summary types.String `tfsdk:"summary"`
-	Type    types.String `tfsdk:"type"`
-	Value   types.String `tfsdk:"value"`
-	Default types.String `tfsdk:"default"`
-	Choices types.String `tfsdk:"choices"`
+	Name    types.String      `tfsdk:"name"`
+	Label   types.String      `tfsdk:"label"`
+	Summary types.String      `tfsdk:"summary"`
+	Type    types.String      `tfsdk:"type"`
+	Value   types.String      `tfsdk:"value"`
+	Default types.String      `tfsdk:"default"`
+	Choices map[string]string `tfsdk:"choices"`
 }
 
 func (d *LibrarySettingsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -67,7 +67,7 @@ func (d *LibrarySettingsDataSource) Schema(ctx context.Context, req datasource.S
 						"type":    str("`bool`, `int` or `text`."),
 						"value":   str("Current value, in the form `plex_library.settings` expects."),
 						"default": str("Plex's default value."),
-						"choices": str("For pick-one settings, the allowed `value:label` pairs separated by `|`; empty otherwise."),
+						"choices": schema.MapAttribute{MarkdownDescription: "For pick-one settings, the allowed values, each mapped to the label Plex shows for it, e.g. `{ \"0\" = \"Never\", \"1\" = \"Daily\" }`; empty otherwise.", Computed: true, ElementType: types.StringType},
 					},
 				},
 			},
@@ -108,7 +108,7 @@ func (d *LibrarySettingsDataSource) Read(ctx context.Context, req datasource.Rea
 			Type:    types.StringValue(p.Type),
 			Value:   types.StringValue(p.ValueString()),
 			Default: types.StringValue(p.DefaultString()),
-			Choices: types.StringValue(p.EnumValues),
+			Choices: p.ChoiceLabels(),
 		})
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)

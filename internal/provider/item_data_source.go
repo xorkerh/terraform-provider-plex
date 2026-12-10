@@ -115,7 +115,7 @@ func (d *ItemDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 	m.ID = types.StringValue(found[0].RatingKey)
-	m.Year = types.Int64Value(int64(found[0].Year))
+	m.Year = yearValue(found[0].Year)
 	m.Type = types.StringValue(found[0].Type)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }

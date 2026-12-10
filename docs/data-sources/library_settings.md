@@ -39,7 +39,7 @@ output "movie_library_settings" {
 
 Read-Only:
 
-- `choices` (String) For pick-one settings, the allowed `value:label` pairs separated by `|`; empty otherwise.
+- `choices` (Map of String) For pick-one settings, the allowed values, each mapped to the label Plex shows for it, e.g. `{ "0" = "Never", "1" = "Daily" }`; empty otherwise.
 - `default` (String) Plex's default value.
 - `label` (String) What the Plex web app calls it.
 - `name` (String) The name to use in `plex_library.settings` (case-sensitive).

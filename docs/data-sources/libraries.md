@@ -37,7 +37,7 @@ Read-Only:
 - `agent` (String) Metadata agent.
 - `id` (String) The library's id (section key), as `plex_library` and `library_id` use it. (Called `key` before v0.9.0.)
 - `language` (String) Metadata language.
-- `locations` (List of String) Folders this library scans.
+- `locations` (Set of String) Folders this library scans.
 - `scanner` (String) Scanner.
 - `title` (String) Library name, e.g. `Movies`.
 - `type` (String) `movie`, `show`, `artist` or `photo`.
