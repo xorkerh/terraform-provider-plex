@@ -24,9 +24,10 @@ import (
 // Create, Read, Update, Delete ("CRUD"), plus ImportState for libraries
 // that already existed before Terraform.
 var (
-	_ resource.Resource                = &LibraryResource{}
-	_ resource.ResourceWithImportState = &LibraryResource{}
-	_ resource.ResourceWithModifyPlan  = &LibraryResource{}
+	_ resource.Resource                 = &LibraryResource{}
+	_ resource.ResourceWithImportState  = &LibraryResource{}
+	_ resource.ResourceWithModifyPlan   = &LibraryResource{}
+	_ resource.ResourceWithUpgradeState = &LibraryResource{}
 )
 
 // NewLibraryResource is what provider.go registers.
@@ -42,7 +43,7 @@ type LibraryResource struct {
 // set means "order doesn't matter", so ["/b", "/a"] never shows as a change.
 type LibraryResourceModel struct {
 	ID        types.String `tfsdk:"id"`
-	Name      types.String `tfsdk:"name"`
+	Title     types.String `tfsdk:"title"`
 	Type      types.String `tfsdk:"type"`
 	Agent     types.String `tfsdk:"agent"`
 	Scanner   types.String `tfsdk:"scanner"`
@@ -75,6 +76,8 @@ func (r *LibraryResource) Metadata(ctx context.Context, req resource.MetadataReq
 
 func (r *LibraryResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		// Version 1 renamed name to title (v0.9.0); UpgradeState moves old state.
+		Version: 1,
 		MarkdownDescription: "A Plex library (section). Changing `type` deletes and recreates the library, " +
 			"because Plex can't change it in place. Plex does not check that the folders exist.",
 		Attributes: map[string]schema.Attribute{
@@ -85,8 +88,8 @@ func (r *LibraryResource) Schema(ctx context.Context, req resource.SchemaRequest
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
-			"name": schema.StringAttribute{
-				MarkdownDescription: "Name shown in Plex.",
+			"title": schema.StringAttribute{
+				MarkdownDescription: "Name shown in Plex. (Called `name` before v0.9.0.)",
 				Required:            true,
 			},
 			// RequiresReplace: this is your 400 from `PUT ?type=show`, as a rule.
@@ -267,7 +270,7 @@ func toInput(ctx context.Context, m LibraryResourceModel) (plexapi.LibraryInput,
 	var locs []string
 	diags := m.Locations.ElementsAs(ctx, &locs, false) // set of strings -> []string
 	return plexapi.LibraryInput{
-		Name:      m.Name.ValueString(),
+		Name:      m.Title.ValueString(),
 		Type:      m.Type.ValueString(),
 		Agent:     m.Agent.ValueString(),
 		Scanner:   m.Scanner.ValueString(),
@@ -284,7 +287,7 @@ func fromAPI(ctx context.Context, l *plexapi.Library, m *LibraryResourceModel) d
 	}
 	set, diags := types.SetValueFrom(ctx, types.StringType, locs)
 	m.ID = types.StringValue(l.Key)
-	m.Name = types.StringValue(l.Title)
+	m.Title = types.StringValue(l.Title)
 	m.Type = types.StringValue(l.Type)
 	m.Agent = types.StringValue(l.Agent)
 	m.Scanner = types.StringValue(l.Scanner)
@@ -459,4 +462,9 @@ func (r *LibraryResource) readSettings(ctx context.Context, m *LibraryResourceMo
 	v, d := types.MapValueFrom(ctx, types.StringType, now)
 	diags.Append(d...)
 	m.Settings = v
+}
+
+// UpgradeState: version 0 state called the title "name".
+func (r *LibraryResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{0: renameUpgrader(map[string]string{"name": "title"})}
 }

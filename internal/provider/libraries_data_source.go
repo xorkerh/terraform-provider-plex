@@ -34,7 +34,7 @@ type LibrariesDataSourceModel struct {
 
 // LibraryModel is ONE entry in the libraries list.
 type LibraryModel struct {
-	Key       types.String   `tfsdk:"key"`
+	Key       types.String   `tfsdk:"id"`
 	Title     types.String   `tfsdk:"title"`
 	Type      types.String   `tfsdk:"type"`
 	Agent     types.String   `tfsdk:"agent"`
@@ -67,7 +67,7 @@ func (d *LibrariesDataSource) Schema(ctx context.Context, req datasource.SchemaR
 				Computed:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"key":      computed("Section ID, used in Plex URLs (`/library/sections/<key>`)."),
+						"id":       computed("The library's id (section key), as `plex_library` and `library_id` use it. (Called `key` before v0.9.0.)"),
 						"title":    computed("Library name, e.g. `Movies`."),
 						"type":     computed("`movie`, `show`, `artist` or `photo`."),
 						"agent":    computed("Metadata agent."),

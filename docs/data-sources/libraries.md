@@ -35,7 +35,7 @@ output "libraries" {
 Read-Only:
 
 - `agent` (String) Metadata agent.
-- `key` (String) Section ID, used in Plex URLs (`/library/sections/<key>`).
+- `id` (String) The library's id (section key), as `plex_library` and `library_id` use it. (Called `key` before v0.9.0.)
 - `language` (String) Metadata language.
 - `locations` (List of String) Folders this library scans.
 - `scanner` (String) Scanner.

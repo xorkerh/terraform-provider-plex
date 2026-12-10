@@ -21,17 +21,17 @@ resource "plex_shared_user" "family" {
 
 # Share chosen libraries only.
 resource "plex_shared_user" "friend" {
-  username     = "friend@example.com"
-  library_keys = [plex_library.movies.id]
+  username    = "friend@example.com"
+  library_ids = [plex_library.movies.id]
 }
 
 # A kid's account: family-friendly movies and TV only, no downloads.
 # plex.tv keeps ONE set of restrictions per person, so these also apply to
 # any other server of yours shared with them.
 resource "plex_shared_user" "kid" {
-  username     = "example-kid"
-  library_keys = [plex_library.movies.id, plex_library.tv.id]
-  allow_sync   = false
+  username    = "example-kid"
+  library_ids = [plex_library.movies.id, plex_library.tv.id]
+  allow_sync  = false
 
   movie_filter      = { allowed_ratings = ["G", "PG"] }
   television_filter = { allowed_ratings = ["TV-Y", "TV-Y7", "TV-G", "TV-PG"], excluded_labels = ["scary"] }
@@ -47,10 +47,10 @@ resource "plex_shared_user" "kid" {
 
 ### Optional
 
-- `all_libraries` (Boolean) Share every library, including ones added later. Set this or `library_keys`, not both.
+- `all_libraries` (Boolean) Share every library, including ones added later. Set this or `library_ids`, not both.
 - `allow_camera_upload` (Boolean) Let them upload photos from their phone to your server. plex.tv keeps one set of restrictions per person: they also apply to any other server of yours shared with them. Leave it out to keep whatever is set now.
 - `allow_sync` (Boolean) Let them download items to their devices. plex.tv keeps one set of restrictions per person: they also apply to any other server of yours shared with them. Leave it out to keep whatever is set now.
-- `library_keys` (Set of String) Section keys of the libraries to share, e.g. `[plex_library.movies.id]`.
+- `library_ids` (Set of String) Ids of the libraries to share, e.g. `[plex_library.movies.id]`. (Called `library_keys` before v0.9.0.)
 - `movie_filter` (Attributes) Restrict what they see in movie libraries by content rating or label. Use only one of allowed/excluded for each. `{}` lifts the restriction. plex.tv keeps one set of restrictions per person: they also apply to any other server of yours shared with them. Leave it out to keep whatever is set now. (see [below for nested schema](#nestedatt--movie_filter))
 - `music_filter` (Attributes) Restrict what they see in music libraries by label. Use only one of allowed/excluded for each. `{}` lifts the restriction. plex.tv keeps one set of restrictions per person: they also apply to any other server of yours shared with them. Leave it out to keep whatever is set now. (see [below for nested schema](#nestedatt--music_filter))
 - `television_filter` (Attributes) Restrict what they see in television libraries by content rating or label. Use only one of allowed/excluded for each. `{}` lifts the restriction. plex.tv keeps one set of restrictions per person: they also apply to any other server of yours shared with them. Leave it out to keep whatever is set now. (see [below for nested schema](#nestedatt--television_filter))

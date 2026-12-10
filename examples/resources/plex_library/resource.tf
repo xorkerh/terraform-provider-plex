@@ -1,5 +1,5 @@
 resource "plex_library" "movies" {
-  name      = "Movies"
+  title     = "Movies"
   type      = "movie"
   locations = ["/data/movies"]
 
@@ -19,7 +19,7 @@ resource "plex_library" "movies" {
 
 # A library kept off everyone's Home screen and out of search.
 resource "plex_library" "home_videos" {
-  name      = "Home Videos"
+  title     = "Home Videos"
   type      = "movie"
   agent     = "tv.plex.agents.none"
   scanner   = "Plex Video Files"

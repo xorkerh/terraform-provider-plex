@@ -38,7 +38,7 @@ func libraryTestCase(t *testing.T) resource.TestCase {
 			{
 				Config: testAccLibraryConfig("tf-acc Movies", `"/media/scratchlib"`, ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("plex_library.test", "name", "tf-acc Movies"),
+					resource.TestCheckResourceAttr("plex_library.test", "title", "tf-acc Movies"),
 					resource.TestCheckResourceAttr("plex_library.test", "agent", "tv.plex.agents.movie"),
 					resource.TestCheckResourceAttr("plex_library.test", "scanner", "Plex Movie"),
 					resource.TestCheckResourceAttr("plex_library.test", "language", "en-US"),
@@ -52,7 +52,7 @@ func libraryTestCase(t *testing.T) resource.TestCase {
 			{
 				Config: testAccLibraryConfig("tf-acc Renamed", `"/media/scratchlib", "/media/scratch2"`, ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("plex_library.test", "name", "tf-acc Renamed"),
+					resource.TestCheckResourceAttr("plex_library.test", "title", "tf-acc Renamed"),
 					resource.TestCheckResourceAttr("plex_library.test", "locations.#", "2"),
 					resource.TestCheckTypeSetElemAttr("plex_library.test", "locations.*", "/media/scratch2"),
 				),
@@ -88,7 +88,7 @@ func libraryTestCase(t *testing.T) resource.TestCase {
 func testAccLibraryConfig(name, locations, extra string) string {
 	return fmt.Sprintf(`
 resource "plex_library" "test" {
-  name      = %q
+  title     = %q
   type      = "movie"
   locations = [%s]
   %s
