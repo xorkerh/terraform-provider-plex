@@ -255,7 +255,7 @@ func (r *ItemMetadataResource) apply(ctx context.Context, plan, state *ItemMetad
 		}
 	}
 	if len(bad) > 0 {
-		return fmt.Errorf("Plex didn't keep every field on this %s (not every kind of item has every field):\n%s",
+		return fmt.Errorf("not every field stuck on this %s (Plex items don't all have every field):\n%s",
 			got.Type, strings.Join(bad, "\n"))
 	}
 	return nil
