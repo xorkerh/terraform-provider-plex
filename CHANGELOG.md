@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New resource `plex_managed_user` and data source `plex_home_users`: Plex
+  Home managed users (profiles with no login of their own, e.g. a child's),
+  with a name, an age preset (`restriction_profile`) and an optional PIN.
+  Note the first managed user turns on Plex Home for the account.
+
 ## v0.7.0 (2026-12-09)
 
 - Requests to Plex and plex.tv are retried (up to 3 tries, honouring

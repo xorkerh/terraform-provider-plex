@@ -16,6 +16,7 @@ A Terraform provider for [Plex Media Server](https://www.plex.tv/). **Work in pr
 | `plex_collection` resource (regular and smart, with mode, sort and poster) | works |
 | `plex_playlist` resource (regular, in order, and smart) | works |
 | `plex_webhook` resource and `plex_webhooks` data source (Plex Pass) | works |
+| `plex_managed_user` resource and `plex_home_users` data source (Plex Home) | works |
 | `data "plex_library_items"` | works |
 | `data "plex_library_settings"` (and `plex_library.settings`) | works |
 
@@ -54,6 +55,9 @@ it lets your tests run there too.
 Point `~/.terraformrc` `dev_overrides` at `$GOPATH/bin` to use the local build.
 
 Acceptance tests create and delete real objects. Never run them against a server you care about.
+
+Managed-user tests also need `PLEX_HOME_TEST=1` and `PLEX_HOME_TOKEN` set to a
+**throwaway plex.tv account's** token: they turn on Plex Home for that account.
 
 Plex's API is mostly undocumented. What we've learned about it (endpoints,
 quirks, and the calls that look right but don't work) is in
