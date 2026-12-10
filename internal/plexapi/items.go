@@ -33,6 +33,15 @@ type ItemDetail struct {
 	SectionID json.Number `json:"librarySectionID"`
 	Label     []Tag       `json:"Label"`
 
+	Genre    []Tag `json:"Genre"`
+	Mood     []Tag `json:"Mood"`
+	Style    []Tag `json:"Style"`
+	Country  []Tag `json:"Country"`
+	Director []Tag `json:"Director"`
+	Writer   []Tag `json:"Writer"`
+	Producer []Tag `json:"Producer"`
+	Similar  []Tag `json:"Similar"`
+
 	TitleSort             string `json:"titleSort"`
 	OriginalTitle         string `json:"originalTitle"`
 	Summary               string `json:"summary"`
@@ -97,6 +106,37 @@ func (it ItemDetail) Labels() []string {
 	out := make([]string, 0, len(it.Label))
 	for _, l := range it.Label {
 		out = append(out, l.Tag)
+	}
+	return out
+}
+
+// Tags returns the item's tags of one kind, by its Plex field name:
+// genre, mood, style, country, director, writer, producer or similar.
+func (it ItemDetail) Tags(kind string) []string {
+	var list []Tag
+	switch kind {
+	case "genre":
+		list = it.Genre
+	case "mood":
+		list = it.Mood
+	case "style":
+		list = it.Style
+	case "country":
+		list = it.Country
+	case "director":
+		list = it.Director
+	case "writer":
+		list = it.Writer
+	case "producer":
+		list = it.Producer
+	case "similar":
+		list = it.Similar
+	case "label":
+		list = it.Label
+	}
+	out := make([]string, 0, len(list))
+	for _, t := range list {
+		out = append(out, t.Tag)
 	}
 	return out
 }
@@ -180,6 +220,36 @@ func (c *Client) RemoveLabels(ctx context.Context, it *ItemDetail, labels []stri
 		names[i] = escapeAll(l)
 	}
 	return c.editItem(ctx, it, url.Values{"label[].tag.tag-": {strings.Join(names, ",")}})
+}
+
+// SetTags changes several kinds of tag (by Plex field name: genre, mood...)
+// in one edit. For each kind, add and remove are applied (names compared
+// ignoring case, as Plex does) and the field is locked if lock[kind] is
+// true or unlocked if false; a kind missing from lock keeps its lock.
+func (c *Client) SetTags(ctx context.Context, it *ItemDetail, add, remove map[string][]string, lock map[string]bool) error {
+	q := url.Values{}
+	for kind, tags := range add {
+		for i, t := range tags {
+			q.Set(fmt.Sprintf("%s[%d].tag.tag", kind, i), t)
+		}
+	}
+	for kind, tags := range remove {
+		if len(tags) == 0 {
+			continue
+		}
+		names := make([]string, len(tags))
+		for i, t := range tags {
+			names[i] = escapeAll(t)
+		}
+		q.Set(kind+"[].tag.tag-", strings.Join(names, ","))
+	}
+	for kind, l := range lock {
+		q.Set(kind+".locked", map[bool]string{true: "1", false: "0"}[l])
+	}
+	if len(q) == 0 {
+		return nil
+	}
+	return c.editItem(ctx, it, q)
 }
 
 // escapeAll percent-encodes every byte except letters, digits and -_.~
