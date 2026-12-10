@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New data source `plex_item`: find one movie, show or artist by its exact
+  title (and year, for remakes), so configs can use
+  `data.plex_item.casino.id` instead of a bare rating key.
+- New resource `plex_item_labels`: labels on an item, the ones
+  `plex_shared_user` restrictions (`excluded_labels`) and smart collections
+  filter on. It manages only the labels it lists; hand-added labels stay.
+
 ## v0.9.0 (2026-12-09)
 
 - **Renamed, for consistent names before 1.0** (existing state upgrades
