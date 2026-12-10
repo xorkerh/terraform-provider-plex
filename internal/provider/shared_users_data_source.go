@@ -37,7 +37,7 @@ type SharedUserModel struct {
 	ID           types.String   `tfsdk:"id"`
 	Username     types.String   `tfsdk:"username"`
 	AllLibraries types.Bool     `tfsdk:"all_libraries"`
-	LibraryKeys  []types.String `tfsdk:"library_keys"`
+	LibraryKeys  []types.String `tfsdk:"library_ids"`
 	Accepted     types.Bool     `tfsdk:"accepted"`
 }
 
@@ -68,7 +68,7 @@ func (d *SharedUsersDataSource) Schema(ctx context.Context, req datasource.Schem
 							MarkdownDescription: "Whether they get every library, including ones added later.",
 							Computed:            true,
 						},
-						"library_keys": schema.ListAttribute{
+						"library_ids": schema.ListAttribute{
 							MarkdownDescription: "Section keys of the libraries they can see.",
 							Computed:            true,
 							ElementType:         types.StringType,

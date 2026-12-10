@@ -28,6 +28,7 @@ var (
 	_ resource.ResourceWithImportState    = &SharedUserResource{}
 	_ resource.ResourceWithValidateConfig = &SharedUserResource{}
 	_ resource.ResourceWithModifyPlan     = &SharedUserResource{}
+	_ resource.ResourceWithUpgradeState   = &SharedUserResource{}
 )
 
 // NewSharedUserResource is what provider.go registers.
@@ -45,7 +46,7 @@ type SharedUserResourceModel struct {
 	ID           types.String `tfsdk:"id"`
 	Username     types.String `tfsdk:"username"`
 	AllLibraries types.Bool   `tfsdk:"all_libraries"`
-	LibraryKeys  types.Set    `tfsdk:"library_keys"`
+	LibraryKeys  types.Set    `tfsdk:"library_ids"`
 	Accepted     types.Bool   `tfsdk:"accepted"`
 
 	// Restrictions: see shared_user_restrictions.go.
@@ -63,6 +64,8 @@ func (r *SharedUserResource) Metadata(ctx context.Context, req resource.Metadata
 func (r *SharedUserResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attrs := map[string]schema.Attribute{}
 	resp.Schema = schema.Schema{
+		// Version 1 renamed library_keys to library_ids (v0.9.0).
+		Version: 1,
 		MarkdownDescription: "Shares this server with a Plex user, either every library or chosen ones. " +
 			"Needs the server owner's token. Removing it unshares this server only; the person stays " +
 			"your Plex friend and keeps any other servers you share with them.",
@@ -82,13 +85,13 @@ func (r *SharedUserResource) Schema(ctx context.Context, req resource.SchemaRequ
 			},
 			// Default needs Computed: "if you leave it out, it's false".
 			"all_libraries": schema.BoolAttribute{
-				MarkdownDescription: "Share every library, including ones added later. Set this or `library_keys`, not both.",
+				MarkdownDescription: "Share every library, including ones added later. Set this or `library_ids`, not both.",
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
 			},
-			"library_keys": schema.SetAttribute{
-				MarkdownDescription: "Section keys of the libraries to share, e.g. `[plex_library.movies.id]`.",
+			"library_ids": schema.SetAttribute{
+				MarkdownDescription: "Ids of the libraries to share, e.g. `[plex_library.movies.id]`. (Called `library_keys` before v0.9.0.)",
 				Optional:            true,
 				ElementType:         types.StringType,
 			},
@@ -125,11 +128,11 @@ func (r *SharedUserResource) ValidateConfig(ctx context.Context, req resource.Va
 	some := !m.LibraryKeys.IsNull() && len(m.LibraryKeys.Elements()) > 0
 	switch {
 	case all && some:
-		resp.Diagnostics.AddAttributeError(path.Root("library_keys"), "Choose one way to share",
-			"Set all_libraries = true or list library_keys, not both.")
+		resp.Diagnostics.AddAttributeError(path.Root("library_ids"), "Choose one way to share",
+			"Set all_libraries = true or list library_ids, not both.")
 	case !all && !some:
-		resp.Diagnostics.AddAttributeError(path.Root("library_keys"), "Nothing to share",
-			"Set all_libraries = true, or list at least one library in library_keys.")
+		resp.Diagnostics.AddAttributeError(path.Root("library_ids"), "Nothing to share",
+			"Set all_libraries = true, or list at least one library in library_ids.")
 	}
 }
 
@@ -304,7 +307,7 @@ func shareInput(ctx context.Context, m SharedUserResourceModel) (plexapi.ShareIn
 	for _, k := range keys {
 		n, err := strconv.Atoi(k)
 		if err != nil {
-			diags.AddAttributeError(path.Root("library_keys"), "Bad library key",
+			diags.AddAttributeError(path.Root("library_ids"), "Bad library key",
 				fmt.Sprintf("%q is not a library key (they look like \"3\")", k))
 			continue
 		}
@@ -329,7 +332,7 @@ func fromShare(ctx context.Context, s *plexapi.Share, m *SharedUserResourceModel
 	switch {
 	case s.AllLibraries:
 		// plex.tv lists every library here, but the config leaves
-		// library_keys out, so the state must too or every plan shows a diff.
+		// library_ids out, so the state must too or every plan shows a diff.
 		m.LibraryKeys = types.SetNull(types.StringType)
 	case !s.Accepted && len(s.Libraries) == 0:
 		// A pending invite may not list its libraries yet. Keep what we
@@ -388,4 +391,9 @@ func (r *SharedUserResource) ModifyPlan(ctx context.Context, req resource.Modify
 			fmt.Sprintf("plex.tv keeps one set of restrictions per person, so this change also applies to their share of: %s.",
 				strings.Join(others, ", ")))
 	}
+}
+
+// UpgradeState: version 0 state called library_ids "library_keys".
+func (r *SharedUserResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{0: renameUpgrader(map[string]string{"library_keys": "library_ids"})}
 }

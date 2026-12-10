@@ -14,7 +14,7 @@ A Plex library (section). Changing `type` deletes and recreates the library, bec
 
 ```terraform
 resource "plex_library" "movies" {
-  name      = "Movies"
+  title     = "Movies"
   type      = "movie"
   locations = ["/data/movies"]
 
@@ -34,7 +34,7 @@ resource "plex_library" "movies" {
 
 # A library kept off everyone's Home screen and out of search.
 resource "plex_library" "home_videos" {
-  name      = "Home Videos"
+  title     = "Home Videos"
   type      = "movie"
   agent     = "tv.plex.agents.none"
   scanner   = "Plex Video Files"
@@ -52,7 +52,7 @@ resource "plex_library" "home_videos" {
 ### Required
 
 - `locations` (Set of String) Folders on the Plex server this library scans.
-- `name` (String) Name shown in Plex.
+- `title` (String) Name shown in Plex. (Called `name` before v0.9.0.)
 - `type` (String) `movie`, `show`, `artist` or `photo`. Changing it recreates the library.
 
 ### Optional

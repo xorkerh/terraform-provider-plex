@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.9.0 (2026-12-09)
 
+- **Renamed, for consistent names before 1.0** (existing state upgrades
+  itself; only your `.tf` files need the new names):
+  - `plex_library`: `name` is now `title`, like collections and playlists.
+  - `plex_shared_user`: `library_keys` is now `library_ids`, like `library_id`
+    everywhere else. Same in the `plex_shared_users` data source.
+  - `plex_libraries` data source: each library's `key` is now `id`.
 - Smart collections and playlists: a misspelled filter field now fails the
   apply, listing the library's real fields. Plex itself ignores unknown
   fields, so `unwatchd=1` used to match the whole library.

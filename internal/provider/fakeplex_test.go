@@ -70,7 +70,7 @@ data "plex_libraries" "all" {
 			},
 			{
 				Config: cfg,
-				Check:  resource.TestCheckResourceAttr("plex_library.test", "name", "Fake Movies"),
+				Check:  resource.TestCheckResourceAttr("plex_library.test", "title", "Fake Movies"),
 			},
 		},
 	})
