@@ -96,6 +96,7 @@ func (p *PlexProvider) Resources(ctx context.Context) []func() resource.Resource
 		NewWebhookResource,
 		NewManagedUserResource,
 		NewItemLabelsResource,
+		NewLibraryHubsResource,
 	}
 }
 
@@ -110,6 +111,7 @@ func (p *PlexProvider) DataSources(ctx context.Context) []func() datasource.Data
 		NewWebhooksDataSource,
 		NewHomeUsersDataSource,
 		NewItemDataSource,
+		NewLibraryHubsDataSource,
 	}
 }
 

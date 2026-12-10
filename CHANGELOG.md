@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- New resource `plex_library_hubs`: a library's rows (Plex's "Manage
+  Recommendations" screen) — which show in the Recommended tab, on your Home
+  screen and on your friends' Home screens, in what order, including
+  collections as rows. Rows not listed are hidden. Destroying it puts the
+  library back to Plex's defaults.
+- New data source `plex_library_hubs`: all of a library's rows, to find
+  their ids.
+
 ## v0.11.0 (2026-12-09)
 
 - `plex_collection` takes `ordered_items`: a list instead of the `items` set,
