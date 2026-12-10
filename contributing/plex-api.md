@@ -286,9 +286,30 @@ account, not a server.
 - **Delete:** `DELETE https://plex.tv/api/home/users/<id>` (v1, XML). 200,
   then 404 "could not be found in your home". When the last other member
   goes, plex.tv removes the Home.
-- Giving a managed user libraries is ordinary sharing (`shared_servers` with
-  the managed user's id); not tested yet because the test account owns no
-  server.
+
+### Sharing with a managed user
+
+Probed 2026-12-09 on a test server the throwaway account owns.
+
+- **Share:** the usual `POST .../shared_servers`, with `"invited_id": <managed
+  user id>` in `shared_server` instead of `invited_email`. There's no invite:
+  it shows up straight away in the *accepted* list. In the share JSON,
+  `invitedId` is set but `invited.username` and `invitedEmail` are empty,
+  which is how to tell a managed user's share from a friend's.
+- **Libraries** change in place with the usual `PUT .../shared_servers/{id}`,
+  including `[]` for all libraries. `allowSync` changes with
+  `PUT /api/friends/{id}` as for friends.
+- **Filters can't be changed on an existing share.** `PUT /api/friends/{id}`
+  (query or form), `sharing_settings` on the share `PUT`, and the v1 Home
+  user `PUT` all answer 200 (or 403/404) and change nothing. A **new** share
+  does set them from `sharing_settings`, so the provider replaces the share.
+  Deleting a share keeps the filters, and a new share sent `{}` keeps them
+  too; send `""` to clear one.
+- **The share list lies about filters:** its `sharingSettings` shows a managed
+  user's filters as unset when they aren't. Read them from
+  `GET https://plex.tv/api/users` (XML), which has `filterMovies`,
+  `filterTelevision`, `filterMusic`, `allowSync` and `allowCameraUpload` as
+  attributes on each `<User>`.
 
 ## Terraform plugin framework gotchas
 

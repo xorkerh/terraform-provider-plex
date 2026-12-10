@@ -38,4 +38,5 @@ Read-Only:
 - `all_libraries` (Boolean) Whether they get every library, including ones added later.
 - `id` (String) plex.tv's share id: what `terraform import` takes.
 - `library_ids` (Set of String) Section keys of the libraries they can see.
-- `username` (String) Their Plex username, or the email the invite went to if they haven't accepted yet.
+- `managed_user_id` (String) For a managed user of your Plex Home, their plex.tv user id (as in `plex_managed_user`). Null for everyone else.
+- `username` (String) Their Plex username, or the email the invite went to if they haven't accepted yet. Empty for a managed user.

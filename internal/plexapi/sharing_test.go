@@ -72,3 +72,13 @@ func TestShareLifecycle(t *testing.T) {
 		t.Fatalf("second delete: %v", err)
 	}
 }
+
+func TestIsManaged(t *testing.T) {
+	var friend, pending, managed Share
+	friend.InvitedID, friend.Invited.Username = 5, "friend"
+	pending.InvitedEmail = "someone@example.com"
+	managed.InvitedID = 7
+	if friend.IsManaged() || pending.IsManaged() || !managed.IsManaged() {
+		t.Fatalf("IsManaged: friend %v, pending %v, managed %v", friend.IsManaged(), pending.IsManaged(), managed.IsManaged())
+	}
+}

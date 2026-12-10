@@ -34,11 +34,12 @@ type SharedUsersDataSourceModel struct {
 // SharedUserModel is ONE entry in the shares list. Same names as the
 // plex_shared_user resource, so values can be copied straight across.
 type SharedUserModel struct {
-	ID           types.String   `tfsdk:"id"`
-	Username     types.String   `tfsdk:"username"`
-	AllLibraries types.Bool     `tfsdk:"all_libraries"`
-	LibraryKeys  []types.String `tfsdk:"library_ids"`
-	Accepted     types.Bool     `tfsdk:"accepted"`
+	ID            types.String   `tfsdk:"id"`
+	Username      types.String   `tfsdk:"username"`
+	ManagedUserID types.String   `tfsdk:"managed_user_id"`
+	AllLibraries  types.Bool     `tfsdk:"all_libraries"`
+	LibraryKeys   []types.String `tfsdk:"library_ids"`
+	Accepted      types.Bool     `tfsdk:"accepted"`
 }
 
 func (d *SharedUsersDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -61,7 +62,11 @@ func (d *SharedUsersDataSource) Schema(ctx context.Context, req datasource.Schem
 							Computed:            true,
 						},
 						"username": schema.StringAttribute{
-							MarkdownDescription: "Their Plex username, or the email the invite went to if they haven't accepted yet.",
+							MarkdownDescription: "Their Plex username, or the email the invite went to if they haven't accepted yet. Empty for a managed user.",
+							Computed:            true,
+						},
+						"managed_user_id": schema.StringAttribute{
+							MarkdownDescription: "For a managed user of your Plex Home, their plex.tv user id (as in `plex_managed_user`). Null for everyone else.",
 							Computed:            true,
 						},
 						"all_libraries": schema.BoolAttribute{
@@ -119,12 +124,17 @@ func (d *SharedUsersDataSource) Read(ctx context.Context, req datasource.ReadReq
 		for _, l := range s.Libraries {
 			keys = append(keys, types.StringValue(strconv.Itoa(l.Key)))
 		}
+		managed := types.StringNull()
+		if s.IsManaged() {
+			managed = types.StringValue(strconv.Itoa(s.InvitedID))
+		}
 		state.Shares = append(state.Shares, SharedUserModel{
-			ID:           types.StringValue(strconv.Itoa(s.ID)),
-			Username:     types.StringValue(name),
-			AllLibraries: types.BoolValue(s.AllLibraries),
-			LibraryKeys:  keys,
-			Accepted:     types.BoolValue(s.Accepted),
+			ManagedUserID: managed,
+			ID:            types.StringValue(strconv.Itoa(s.ID)),
+			Username:      types.StringValue(name),
+			AllLibraries:  types.BoolValue(s.AllLibraries),
+			LibraryKeys:   keys,
+			Accepted:      types.BoolValue(s.Accepted),
 		})
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)

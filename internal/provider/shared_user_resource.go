@@ -43,11 +43,12 @@ type SharedUserResource struct {
 // SharedUserResourceModel is one share as Terraform sees it. LibraryKeys
 // are strings so a config can say plex_library.movies.id directly.
 type SharedUserResourceModel struct {
-	ID           types.String `tfsdk:"id"`
-	Username     types.String `tfsdk:"username"`
-	AllLibraries types.Bool   `tfsdk:"all_libraries"`
-	LibraryKeys  types.Set    `tfsdk:"library_ids"`
-	Accepted     types.Bool   `tfsdk:"accepted"`
+	ID            types.String `tfsdk:"id"`
+	Username      types.String `tfsdk:"username"`
+	ManagedUserID types.String `tfsdk:"managed_user_id"`
+	AllLibraries  types.Bool   `tfsdk:"all_libraries"`
+	LibraryKeys   types.Set    `tfsdk:"library_ids"`
+	Accepted      types.Bool   `tfsdk:"accepted"`
 
 	// Restrictions: see shared_user_restrictions.go.
 	AllowSync         types.Bool   `tfsdk:"allow_sync"`
@@ -66,7 +67,7 @@ func (r *SharedUserResource) Schema(ctx context.Context, req resource.SchemaRequ
 	resp.Schema = schema.Schema{
 		// Version 1 renamed library_keys to library_ids (v0.9.0).
 		Version: 1,
-		MarkdownDescription: "Shares this server with a Plex user, either every library or chosen ones. " +
+		MarkdownDescription: "Shares this server with a Plex user or one of your Plex Home's managed users, either every library or chosen ones. " +
 			"Needs the server owner's token. Removing it unshares this server only; the person stays " +
 			"your Plex friend and keeps any other servers you share with them.",
 		Attributes: map[string]schema.Attribute{
@@ -78,9 +79,18 @@ func (r *SharedUserResource) Schema(ctx context.Context, req resource.SchemaRequ
 			// A share belongs to one person, so a different person is a new share.
 			"username": schema.StringAttribute{
 				MarkdownDescription: "The person's Plex username or email. Changing it removes this share and invites the new person. " +
-					"When importing, use their username, not their email.",
-				Required:      true,
+					"Set this or `managed_user_id`, not both.",
+				Optional:      true,
 				Sensitive:     true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"managed_user_id": schema.StringAttribute{
+				MarkdownDescription: "Share with a managed user of your Plex Home instead of inviting someone, " +
+					"e.g. `plex_managed_user.kid.id`. There's no invite: the share is accepted at once. " +
+					"plex.tv can't change a managed user's filters on an existing share, so changing " +
+					"`movie_filter`, `television_filter` or `music_filter` replaces the share (it's back a moment later, " +
+					"with the new filters). Changing it shares with the other user instead.",
+				Optional:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			// Default needs Computed: "if you leave it out, it's false".
@@ -119,6 +129,23 @@ func (r *SharedUserResource) ValidateConfig(ctx context.Context, req resource.Va
 		return
 	}
 	validateRestrictions(m, &resp.Diagnostics)
+	if !m.Username.IsUnknown() && !m.ManagedUserID.IsUnknown() {
+		hasUser := !m.Username.IsNull() && m.Username.ValueString() != ""
+		hasManaged := !m.ManagedUserID.IsNull()
+		switch {
+		case hasUser && hasManaged:
+			resp.Diagnostics.AddAttributeError(path.Root("managed_user_id"), "Choose who to share with",
+				"Set username (a friend) or managed_user_id (a managed user of your Plex Home), not both.")
+		case !hasUser && !hasManaged:
+			resp.Diagnostics.AddAttributeError(path.Root("username"), "Who to share with",
+				"Set username (a friend's username or email) or managed_user_id (a managed user of your Plex Home).")
+		case hasManaged:
+			if _, err := strconv.Atoi(m.ManagedUserID.ValueString()); err != nil {
+				resp.Diagnostics.AddAttributeError(path.Root("managed_user_id"), "Bad managed user id",
+					fmt.Sprintf("%q is not a plex.tv user id (they're numbers, e.g. plex_managed_user.kid.id)", m.ManagedUserID.ValueString()))
+			}
+		}
+	}
 	// Unknown = it depends on something not created yet (a new library's
 	// id). Terraform calls this again once it's known.
 	if m.AllLibraries.IsUnknown() || m.LibraryKeys.IsUnknown() {
@@ -291,6 +318,8 @@ func (r *SharedUserResource) Delete(ctx context.Context, req resource.DeleteRequ
 //
 //	terraform import plex_shared_user.mom 44389774
 //
+// A managed user's share imports with managed_user_id set, a friend's
+// with their username.
 // The id is the "id" field of plex.tv's share list. Read fills in the rest.
 func (r *SharedUserResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
@@ -298,12 +327,20 @@ func (r *SharedUserResource) ImportState(ctx context.Context, req resource.Impor
 
 // shareInput turns the Terraform model into what the API client sends.
 func shareInput(ctx context.Context, m SharedUserResourceModel) (plexapi.ShareInput, diag.Diagnostics) {
+	var diags diag.Diagnostics
 	in := plexapi.ShareInput{Username: m.Username.ValueString(), AllLibraries: m.AllLibraries.ValueBool()}
+	if !m.ManagedUserID.IsNull() {
+		id, err := strconv.Atoi(m.ManagedUserID.ValueString())
+		if err != nil {
+			diags.AddAttributeError(path.Root("managed_user_id"), "Bad managed user id", err.Error())
+		}
+		in.ManagedUserID = id
+	}
 	if in.AllLibraries {
-		return in, nil
+		return in, diags
 	}
 	var keys []string
-	diags := m.LibraryKeys.ElementsAs(ctx, &keys, false)
+	diags.Append(m.LibraryKeys.ElementsAs(ctx, &keys, false)...)
 	for _, k := range keys {
 		n, err := strconv.Atoi(k)
 		if err != nil {
@@ -325,8 +362,15 @@ func fromShare(ctx context.Context, s *plexapi.Share, m *SharedUserResourceModel
 
 	// Only on import: otherwise keep what the config says, because the
 	// config may hold their email while plex.tv reports their username.
-	if m.Username.IsNull() || m.Username.ValueString() == "" {
-		m.Username = types.StringValue(s.Invited.Username)
+	// A managed user has no username, so an import of one fills in
+	// managed_user_id instead.
+	if (m.Username.IsNull() || m.Username.ValueString() == "") && m.ManagedUserID.IsNull() {
+		if s.IsManaged() {
+			m.Username = types.StringNull()
+			m.ManagedUserID = types.StringValue(strconv.Itoa(s.InvitedID))
+		} else {
+			m.Username = types.StringValue(s.Invited.Username)
+		}
 	}
 
 	switch {
@@ -366,6 +410,16 @@ func (r *SharedUserResource) ModifyPlan(ctx context.Context, req resource.Modify
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// plex.tv ignores filter changes for a managed user's existing share
+	// (it answers 200 and keeps the old ones), but a new share sets them.
+	if before != nil && !plan.ManagedUserID.IsNull() {
+		for _, rs := range restrictions {
+			o := plan.filter(rs.attr)
+			if !o.IsUnknown() && !o.IsNull() && !o.Equal(before.filter(rs.attr)) {
+				resp.RequiresReplace = append(resp.RequiresReplace, path.Root(rs.attr))
+			}
+		}
+	}
 	changes := restrictionChanges(&plan, before)
 	if len(changes) == 0 {
 		return
@@ -379,6 +433,9 @@ func (r *SharedUserResource) ModifyPlan(ctx context.Context, req resource.Modify
 		return
 	}
 	userID := 0
+	if n, err := strconv.Atoi(plan.ManagedUserID.ValueString()); err == nil {
+		userID = n
+	}
 	if before != nil {
 		for _, s := range all {
 			if strconv.Itoa(s.ID) == before.ID.ValueString() {
