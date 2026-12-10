@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.2.0 (unreleased)
+## v1.2.0 (2026-12-10)
 
 - New `plex_item_metadata` resource: set and lock an item's title, sort
   title, original title, summary, tagline, studio, content rating, release
