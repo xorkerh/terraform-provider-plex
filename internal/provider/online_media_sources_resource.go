@@ -121,9 +121,9 @@ func (m *OnlineMediaSourcesResourceModel) wanted() map[string]string {
 	return out
 }
 
-// Private state: what each row was before this resource took it over
-// (key -> plex.tv value), so letting go of a row puts it back.
-const onlineSourcesBeforeKey = "before"
+// Private state "before" (shared helpers with plex_item_settings): what
+// each row was before this resource took it over (key -> plex.tv value),
+// so letting go of a row puts it back.
 
 func (r *OnlineMediaSourcesResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_online_media_sources"
