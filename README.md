@@ -40,6 +40,7 @@ For automatic collections from lists, and poster overlays, use
 | `plex_webhook` resource and `plex_webhooks` data source (Plex Pass) | works |
 | `plex_library_hubs` resource and data source (Recommended and Home screen rows) | works |
 | `plex_managed_user` resource and `plex_home_users` data source (Plex Home) | works |
+| `plex_online_media_sources` resource (the account's Online Media Sources page) | works |
 | `data "plex_library_items"` | works |
 | `data "plex_library_settings"` (and `plex_library.settings`) | works |
 | `data "plex_item"` and `plex_item_labels` resource | works |

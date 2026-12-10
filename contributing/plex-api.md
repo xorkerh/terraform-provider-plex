@@ -319,6 +319,42 @@ and they survive even deleting the share.
     ignored;
   - the v2 `shared_servers/{id}` and `sharings` endpoints answer `404`.
 
+## Online media sources (plex.tv)
+
+Settings → Online Media Sources. Per **account**, not per server, so the
+token has to be a plex.tv account token. Probed 2026-12-11 on the
+throwaway account, with the rows and choices taken from Plex Web 4.163.
+
+| What | Call |
+|---|---|
+| Account uuid | `GET https://plex.tv/api/v2/user` → `uuid` |
+| Read | `GET https://plex.tv/api/v2/user/{uuid}/settings/opt_outs` |
+| Set one | `POST .../opt_outs?key=&value=opt_in\|opt_out\|opt_out_managed` (201) |
+| What sources exist | `GET https://plex.tv/media/providers?ignore_opt_outs=true` |
+
+- **The list holds only what was ever changed**, as a JSON object of
+  key → value. A fresh account answers `{}`. Rows that are missing are at
+  the web app's default: `opt_in` for `tv.plex.provider.vod`,
+  `includeAvailabilities` and `includeSocialProof`, and `opt_out_managed`
+  for everything else.
+- **Entries can't be removed** (DELETE is 405). Set the old value back.
+- **plex.tv takes any key**, even a made-up one. Only the value is checked
+  (`400`, code 1004). Check keys yourself.
+- `opt_out_managed` means on for the account, off for its managed users.
+- **The rows** are the content providers from `/media/providers`, without
+  Discover and Metadata. Today that's `tv.plex.provider.vod` (Movies &
+  Shows) and `tv.plex.provider.epg` (Live TV). Then come four Discover
+  toggles: `includeDiscoverSource`, `includeMetadataInSearch` ("More Ways
+  To Watch"), `includeAvailabilities` and `includeSocialProof` (friends'
+  activity). The music provider (Tidal) is gone.
+- **Not every row offers every value.** `includeSocialProof` (and music)
+  has no `opt_out_managed`. `includeDiscoverSource` and
+  `includeMetadataInSearch` offer only `opt_out_managed` and `opt_out`.
+- `/media/providers` answers `[]` unless the request carries the web app's
+  `X-Plex-Product`, `X-Plex-Features` and `X-Plex-Provider-Version`
+  headers.
+- An account can also have other keys there, e.g. `scrobbling`.
+
 ## Webhooks (plex.tv)
 
 | What | Call |

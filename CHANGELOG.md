@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.0 (unreleased)
+
+- New `plex_online_media_sources` resource: the account's Settings →
+  Online Media Sources page. Turn Plex's own Movies & Shows and Live TV
+  on, off or off for managed users only, and the Discover extras
+  (activity views, "More Ways To Watch", other services' availability,
+  friends' activity). Each row offers the same choices as the web app,
+  checked at plan time. Removing a row puts back what it was before.
+- Notes on Plex's API: online media sources (`opt_outs`), their defaults,
+  and that plex.tv takes any key.
+
 ## v1.3.0 (2026-12-11)
 
 - New `plex_item_art` resource: a custom poster, background or theme
