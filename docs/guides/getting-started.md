@@ -25,7 +25,7 @@ You need Terraform 1.5 or newer (for `import` blocks).
 ```terraform
 terraform {
   required_providers {
-    plex = { source = "xorkerh/plex" }
+    plex = { source = "xorkerh/plex", version = "~> 1.0" }
   }
 }
 
@@ -205,6 +205,43 @@ resource "plex_collection" "unwatched_4k" {
 
 Plex refills a smart collection as you watch and add things. That isn't drift,
 so it never shows in a plan.
+
+### A collection on your Home screen
+
+A library's rows (Plex's "Manage Recommendations" screen) belong to the
+library, so **everyone you share it with sees the same rows in the same
+order**. Only `shared_home` is just for them. `plex_library_hubs` hides
+every row you don't list, so adopt the rows you have first. Then your
+first plan changes nothing anyone can see:
+
+```terraform
+import {
+  to = plex_library_hubs.movies
+  id = plex_library.movies.id
+}
+```
+
+```sh
+terraform plan -generate-config-out=hubs.tf   # writes today's rows; the plan shows no changes
+```
+
+Then add your collection and flip only `home` on it. That changes your own
+Home screen and nobody else's:
+
+```terraform
+resource "plex_library_hubs" "movies" {
+  library_id = plex_library.movies.id
+  rows = [
+    # ...the rows the import wrote, unchanged...
+    { collection_id = plex_collection.saga.id, recommended = false, home = true },
+  ]
+}
+```
+
+`recommended = false` keeps it out of the library's Recommended tab, which
+your friends share. Set `shared_home = true` to put it on their Home screens
+too. The `plex_library_hubs` data source lists every row id, hidden ones
+included. Destroying the resource puts the library back to Plex's defaults.
 
 ## When something looks wrong
 
