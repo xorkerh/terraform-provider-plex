@@ -220,6 +220,26 @@ and they survive even deleting the share.
     ignored;
   - the v2 `shared_servers/{id}` and `sharings` endpoints answer `404`.
 
+## Webhooks (plex.tv)
+
+| What | Call |
+|---|---|
+| List | `GET https://plex.tv/api/v2/user/webhooks` gives `[{"url": ...}]` |
+| Replace the list | `POST https://plex.tv/api/v2/user/webhooks` with `{"urls": [...]}` |
+
+- They belong to the **account** (Plex Pass), not a server, so they fire
+  for every server the account owns.
+- **There is only "replace the whole list".** No add-one or delete-one,
+  so changing one URL is read, change, write. The provider does that
+  under a lock so parallel resources don't overwrite each other.
+- `POST` answers `201`. `{"urls": []}` clears them all.
+- The body can also be form fields (`urls[]=a&urls[]=b`), but an empty list
+  can't be said that way, so JSON is simpler.
+- Duplicates in one write are dropped. Any URL that isn't `http(s)://`
+  fails the whole write with `422` (code 1998) and nothing changes.
+- Plex doesn't check the URL is reachable: a private address or a port is
+  fine.
+
 ## Terraform plugin framework gotchas
 
 Not Plex, but these cost us time:
