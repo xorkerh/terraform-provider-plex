@@ -2,6 +2,15 @@
 
 A Terraform provider for [Plex Media Server](https://www.plex.tv/). **Work in progress.**
 
+Manage the server as code: libraries, who it's shared with and what they can
+see, server settings, collections, playlists, labels and webhooks, all
+reviewed in `terraform plan` before anything changes. Already have a server?
+The [getting-started guide](docs/guides/getting-started.md) shows how to
+adopt it without recreating anything.
+
+For automatic collections from lists, and poster overlays, use
+[Kometa](https://kometa.wiki/); the two work side by side.
+
 ## Status
 
 | Piece | Status |
@@ -13,12 +22,13 @@ A Terraform provider for [Plex Media Server](https://www.plex.tv/). **Work in pr
 | `data "plex_shared_users"` | works |
 | `plex_server_settings` resource | works |
 | `data "plex_server_settings"` | works |
-| `plex_collection` resource (regular and smart, with mode, sort and poster) | works |
+| `plex_collection` resource (regular, in a set order, and smart, with mode, sort and poster) | works |
 | `plex_playlist` resource (regular, in order, and smart) | works |
 | `plex_webhook` resource and `plex_webhooks` data source (Plex Pass) | works |
 | `plex_managed_user` resource and `plex_home_users` data source (Plex Home) | works |
 | `data "plex_library_items"` | works |
 | `data "plex_library_settings"` (and `plex_library.settings`) | works |
+| `data "plex_item"` and `plex_item_labels` resource | works |
 
 ## Usage
 

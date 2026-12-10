@@ -109,6 +109,7 @@ func (d *SharedUsersDataSource) Read(ctx context.Context, req datasource.ReadReq
 	}
 
 	state := SharedUsersDataSourceModel{ID: types.StringValue(srv.MachineIdentifier)}
+	state.Shares = []SharedUserModel{} // an empty list, not null, when there are none
 	for _, s := range shares {
 		name := s.Invited.Username
 		if name == "" {
