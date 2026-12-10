@@ -174,3 +174,67 @@ func TestManagedUserLive(t *testing.T) {
 		t.Fatal("bogus profile accepted")
 	}
 }
+
+// fakeSwitch answers the calls AsManagedUser makes. Kid 7 has a share on
+// server "m1"; kid 8 has none.
+func fakeSwitch(t *testing.T) (*Client, *int) {
+	switches := 0
+	c := fakeClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tok := r.Header.Get("X-Plex-Token")
+		switch p := r.URL.Path; {
+		case p == "/api/v2/home/users":
+			_ = json.NewEncoder(w).Encode(map[string]any{"users": []HomeUser{
+				{ID: 1, UUID: "admin", Admin: true}, {ID: 7, UUID: "k7", Restricted: true}, {ID: 8, UUID: "k8", Restricted: true},
+			}})
+		case r.Method == "POST" && strings.HasPrefix(p, "/api/v2/home/users/") && strings.HasSuffix(p, "/switch"):
+			if tok != "test-token" {
+				w.WriteHeader(401)
+				return
+			}
+			switches++
+			uuid := strings.Split(p, "/")[5] // /api/v2/home/users/{uuid}/switch
+			_ = json.NewEncoder(w).Encode(map[string]string{"authToken": "tv-" + uuid})
+		case p == "/api/v2/resources":
+			res := []map[string]string{{"clientIdentifier": "other", "accessToken": "nope"}}
+			if tok == "tv-k7" {
+				res = append(res, map[string]string{"clientIdentifier": "m1", "accessToken": "srv-k7"})
+			}
+			_ = json.NewEncoder(w).Encode(res)
+		case p == "/":
+			_ = json.NewEncoder(w).Encode(map[string]any{"MediaContainer": Server{MachineIdentifier: "m1"}})
+		case p == "/whoami":
+			_, _ = w.Write([]byte(`"` + tok + `"`))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	return c, &switches
+}
+
+func TestAsManagedUser(t *testing.T) {
+	c, switches := fakeSwitch(t)
+	ctx := context.Background()
+	kc, err := c.AsManagedUser(ctx, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var who string
+	if err := kc.get(ctx, "/whoami", &who); err != nil || who != "srv-k7" {
+		t.Fatalf("kid's client sent token %q (%v), want the server token srv-k7", who, err)
+	}
+	if again, _ := c.AsManagedUser(ctx, 7); again != kc || *switches != 1 {
+		t.Fatalf("second call should reuse the client: same=%v switches=%d", again == kc, *switches)
+	}
+	if c.Token != "test-token" {
+		t.Fatalf("owner's client changed token: %q", c.Token)
+	}
+	if _, err := c.AsManagedUser(ctx, 8); !errors.Is(err, ErrNoAccess) {
+		t.Fatalf("kid with no share: %v, want ErrNoAccess", err)
+	}
+	if _, err := c.AsManagedUser(ctx, 1); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the admin isn't a managed user: %v, want ErrNotFound", err)
+	}
+	if _, err := c.AsManagedUser(ctx, 99); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("no such user: %v, want ErrNotFound", err)
+	}
+}

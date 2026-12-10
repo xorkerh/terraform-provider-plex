@@ -135,6 +135,20 @@ func (c *Client) CreatePlaylist(ctx context.Context, machineID string, in Playli
 	return key, nil
 }
 
+// ListPlaylists returns the token owner's playlists. A managed user's
+// playlists aren't in the Home owner's list.
+func (c *Client) ListPlaylists(ctx context.Context) ([]Playlist, error) {
+	var r struct {
+		MediaContainer struct {
+			Metadata []Playlist `json:"Metadata"`
+		} `json:"MediaContainer"`
+	}
+	if err := c.get(ctx, "/playlists", &r); err != nil {
+		return nil, err
+	}
+	return r.MediaContainer.Metadata, nil
+}
+
 // GetPlaylist returns one playlist, or ErrNotFound.
 func (c *Client) GetPlaylist(ctx context.Context, key string) (*Playlist, error) {
 	var r struct {

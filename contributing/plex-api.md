@@ -142,7 +142,8 @@ library section key or an item's rating key.
 | Delete | `DELETE /playlists/{key}` |
 
 - Playlists belong to a **user**, not a library: the one whose token made
-  them.
+  them. A managed user's playlists need their token: see
+  [Acting as a managed user](#acting-as-a-managed-user).
 - **Entries have their own id.** Each item in `.../items` carries a
   `playlistItemID`; removing and moving use that, not the item's
   `ratingKey`.
@@ -366,6 +367,26 @@ account, not a server.
 - **Delete:** `DELETE https://plex.tv/api/home/users/<id>` (v1, XML). 200,
   then 404 "could not be found in your home". When the last other member
   goes, plex.tv removes the Home.
+
+### Acting as a managed user
+
+Probed 2026-12-11 on the throwaway account's test server. Used for a
+managed user's playlists.
+
+1. `POST https://plex.tv/api/v2/home/users/{uuid}/switch` with the owner's
+   token answers with the user's account JSON, including `authToken`. The
+   owner needs **no PIN**, even when the user has one (a *wrong* `pin=`
+   answers 403, code 1041). Switching twice gives the same token.
+2. That plex.tv token is **refused by the server itself** (401). With it,
+   `GET https://clients.plex.tv/api/v2/resources` lists the servers the
+   user can reach, each with an `accessToken`. Use that one on the server.
+   The server only appears there once something is shared with the user.
+3. With it, `/playlists` works as the user: what they create is theirs.
+
+The owner's token reaches a managed user's playlist by id: `GET` and the
+title/summary `PUT` work, and the owner's own `GET /playlists` doesn't list
+it. **`DELETE /playlists/{key}` with the owner's token answers 200 and
+deletes nothing.** Delete with the user's token.
 
 ### Sharing with a managed user
 

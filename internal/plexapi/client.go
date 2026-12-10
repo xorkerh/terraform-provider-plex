@@ -29,6 +29,9 @@ type Client struct {
 
 	webhookMu sync.Mutex // plex.tv replaces the whole webhook list on each write
 
+	asUserMu sync.Mutex
+	asUser   map[int]*Client // AsManagedUser's clients, by user id
+
 	// retryDelay is how long to wait before try n+1 (n starts at 1). Tests
 	// set it to return 0; nil means the defaults in retryWait.
 	retryDelay func(n int) time.Duration
