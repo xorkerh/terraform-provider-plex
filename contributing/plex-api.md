@@ -198,7 +198,7 @@ Backgrounds and theme music work the same way, for collections and items:
 - **Uploads can't be deleted.** `DELETE` on the list answers 404; they
   stay in the list of choices for good.
 
-## Item metadata and labels
+## Item metadata, labels and other tags
 
 | What | Call |
 |---|---|
@@ -231,6 +231,22 @@ takes the same `{field}.value` parameters too.
   `Kids`), and Plex compares them ignoring case. Removing a label decodes
   each name once more after splitting on commas, so escape each name
   fully first (that's what lets a label with a comma be removed).
+- **Other tags work exactly like labels**, with their own field names:
+  `genre`, `mood`, `style`, `country`, `director`, `writer`, `producer`,
+  `similar`, each with a `{field}.locked` of the same name. Adding,
+  removing and (un)locking several kinds can all go in one request.
+  Adding is additive, so setting an exact list means adding what's
+  missing and removing the rest.
+- **Plex stores kinds the web app doesn't offer**: a movie took `style`
+  and `similar` (but not `mood`). The provider only allows what the web
+  app shows: movie genre/country/director/writer/producer, show genre,
+  episode director/writer, artist genre/mood/style/country/similar, album
+  genre/mood/style, track genre/mood.
+- Tags are shared across the library and matched ignoring case: adding
+  `noir` when a `Noir` exists gives the item `Noir`.
+- On a matched item, unlocking a kind and refreshing brings the agent's
+  list back exactly. On an agent-less item a refresh fills in nothing, so
+  to undo an edit, put the old list back yourself.
 
 ## Sharing (plex.tv)
 

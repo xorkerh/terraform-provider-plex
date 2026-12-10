@@ -45,6 +45,7 @@ For automatic collections from lists, and poster overlays, use
 | `data "plex_item"` and `plex_item_labels` resource | works |
 | `plex_item_metadata` resource (title, sort title, summary, dates...) | works |
 | `plex_item_art` resource (poster, background and theme music from files) | works |
+| `plex_item_tags` resource (genres, moods, styles, directors... as exact lists) | works |
 | `plex_item_settings` resource (a show's episode ordering, sorting, languages...) | works |
 
 ## Usage

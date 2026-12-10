@@ -12,8 +12,14 @@
   episode sort, hiding seasons, preferred languages and auto-delete. Names
   and values are checked at plan time against the item's own list.
   Removing a setting puts back what it was before.
+- New `plex_item_tags` resource: set an item's genres, moods, styles,
+  countries, directors, writers, producers or similar artists to an exact
+  list, replacing the agent's, and lock them. Which kinds an item can have
+  is checked at plan time. Removing a kind puts back the list it had
+  before; after an import it unlocks the kind and refreshes the item.
 - Notes on Plex's API: backgrounds and theme music, the `upload://art/`
-  id, and how to undo an upload; item settings and the `showOrdering` 500.
+  id, and how to undo an upload; item settings and the `showOrdering` 500;
+  genres, moods and the other tag kinds.
 
 ## v1.2.0 (2026-12-10)
 
