@@ -39,7 +39,7 @@ output "transcoder_settings" {
 Read-Only:
 
 - `advanced` (Boolean) Shown only under "Show Advanced".
-- `choices` (String) For pick-one settings, the allowed `value:label` pairs separated by `|`; empty otherwise.
+- `choices` (Map of String) For pick-one settings, the allowed values, each mapped to the label Plex shows for it, e.g. `{ "0" = "Never", "1" = "Daily" }`; empty otherwise.
 - `default` (String) Plex's default value.
 - `group` (String) The settings page it appears on, e.g. `general`, `network`, `transcoder`.
 - `hidden` (Boolean) Not shown in the Plex web app.

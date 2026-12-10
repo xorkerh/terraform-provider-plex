@@ -42,4 +42,4 @@ Read-Only:
 - `id` (String) The item's rating key: what `plex_collection.items` and `plex_playlist.items` take.
 - `title` (String) Title.
 - `type` (String) `movie`, `show`, `artist`...
-- `year` (Number) Release year (0 if Plex doesn't know).
+- `year` (Number) Release year, or null if Plex doesn't know it.

@@ -53,7 +53,7 @@ data "plex_libraries" "all" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.plex_libraries.all", "libraries.#", "1"),
 					resource.TestCheckResourceAttr("data.plex_libraries.all", "libraries.0.title", "Fake Movies"),
-					resource.TestCheckResourceAttr("data.plex_libraries.all", "libraries.0.locations.0", "/media/a"),
+					resource.TestCheckTypeSetElemAttr("data.plex_libraries.all", "libraries.0.locations.*", "/media/a"),
 				),
 			},
 			{
@@ -73,5 +73,21 @@ data "plex_libraries" "all" {
 				Check:  resource.TestCheckResourceAttr("plex_library.test", "title", "Fake Movies"),
 			},
 		},
+	})
+}
+
+// choices is a map from each allowed value to Plex's label for it.
+func TestLibrarySettingsDataSource_fake(t *testing.T) {
+	useFakePlex(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{{
+			Config: testAccLibraryConfig("Fake Movies", `"/media/a"`, "") + `
+data "plex_library_settings" "test" { library_id = plex_library.test.id }
+`,
+			Check: resource.TestCheckTypeSetElemNestedAttrs("data.plex_library_settings.test", "settings.*", map[string]string{
+				"name": "hidden", "choices.%": "3", "choices.1": "Exclude from home screen",
+			}),
+		}},
 	})
 }

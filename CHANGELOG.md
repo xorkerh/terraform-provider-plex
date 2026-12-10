@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Breaking (1.0 schema review):**
+  - `plex_library_settings` and `plex_server_settings`: `choices` is now a
+    map from each allowed value to its label (`{ "0" = "Never", ... }`)
+    instead of a `"0:Never|1:..."` string. Empty map for other settings.
+  - `plex_shared_users` `library_ids` and `plex_libraries` `locations` are
+    sets, like the matching resource attributes, so they can't show
+    order-only differences. Index them with `tolist()` if needed.
+  - `plex_library_items` and `plex_item`: `year` is null, not `0`, when
+    Plex doesn't know it.
 - New resource `plex_library_hubs`: a library's rows (Plex's "Manage
   Recommendations" screen) — which show in the Recommended tab, on your Home
   screen and on your friends' Home screens, in what order, including

@@ -56,7 +56,7 @@ func (d *LibraryItemsDataSource) Schema(ctx context.Context, req datasource.Sche
 					Attributes: map[string]schema.Attribute{
 						"id":    schema.StringAttribute{MarkdownDescription: "The item's rating key: what `plex_collection.items` and `plex_playlist.items` take.", Computed: true},
 						"title": schema.StringAttribute{MarkdownDescription: "Title.", Computed: true},
-						"year":  schema.Int64Attribute{MarkdownDescription: "Release year (0 if Plex doesn't know).", Computed: true},
+						"year":  schema.Int64Attribute{MarkdownDescription: "Release year, or null if Plex doesn't know it.", Computed: true},
 						"type":  schema.StringAttribute{MarkdownDescription: "`movie`, `show`, `artist`...", Computed: true},
 					},
 				},
@@ -93,9 +93,17 @@ func (d *LibraryItemsDataSource) Read(ctx context.Context, req datasource.ReadRe
 		m.Items = append(m.Items, ItemModel{
 			ID:    types.StringValue(it.RatingKey),
 			Title: types.StringValue(it.Title),
-			Year:  types.Int64Value(int64(it.Year)),
+			Year:  yearValue(it.Year),
 			Type:  types.StringValue(it.Type),
 		})
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+// yearValue is null when Plex has no year, as plex_item reports it.
+func yearValue(y int) types.Int64 {
+	if y == 0 {
+		return types.Int64Null()
+	}
+	return types.Int64Value(int64(y))
 }

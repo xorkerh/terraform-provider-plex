@@ -30,16 +30,16 @@ type ServerSettingsDataSourceModel struct {
 }
 
 type ServerSettingInfo struct {
-	Name     types.String `tfsdk:"name"`
-	Label    types.String `tfsdk:"label"`
-	Summary  types.String `tfsdk:"summary"`
-	Type     types.String `tfsdk:"type"`
-	Value    types.String `tfsdk:"value"`
-	Default  types.String `tfsdk:"default"`
-	Choices  types.String `tfsdk:"choices"`
-	Group    types.String `tfsdk:"group"`
-	Hidden   types.Bool   `tfsdk:"hidden"`
-	Advanced types.Bool   `tfsdk:"advanced"`
+	Name     types.String      `tfsdk:"name"`
+	Label    types.String      `tfsdk:"label"`
+	Summary  types.String      `tfsdk:"summary"`
+	Type     types.String      `tfsdk:"type"`
+	Value    types.String      `tfsdk:"value"`
+	Default  types.String      `tfsdk:"default"`
+	Choices  map[string]string `tfsdk:"choices"`
+	Group    types.String      `tfsdk:"group"`
+	Hidden   types.Bool        `tfsdk:"hidden"`
+	Advanced types.Bool        `tfsdk:"advanced"`
 }
 
 func (d *ServerSettingsDataSource) Metadata(ctx context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -66,7 +66,7 @@ func (d *ServerSettingsDataSource) Schema(ctx context.Context, req datasource.Sc
 						"type":     str("`bool`, `int`, `double` or `text`."),
 						"value":    str("Current value, in the form `plex_server_settings` expects."),
 						"default":  str("Plex's default value."),
-						"choices":  str("For pick-one settings, the allowed `value:label` pairs separated by `|`; empty otherwise."),
+						"choices":  schema.MapAttribute{MarkdownDescription: "For pick-one settings, the allowed values, each mapped to the label Plex shows for it, e.g. `{ \"0\" = \"Never\", \"1\" = \"Daily\" }`; empty otherwise.", Computed: true, ElementType: types.StringType},
 						"group":    str("The settings page it appears on, e.g. `general`, `network`, `transcoder`."),
 						"hidden":   schema.BoolAttribute{MarkdownDescription: "Not shown in the Plex web app.", Computed: true},
 						"advanced": schema.BoolAttribute{MarkdownDescription: "Shown only under \"Show Advanced\".", Computed: true},
@@ -109,7 +109,7 @@ func (d *ServerSettingsDataSource) Read(ctx context.Context, req datasource.Read
 			Type:     types.StringValue(p.Type),
 			Value:    types.StringValue(p.ValueString()),
 			Default:  types.StringValue(p.DefaultString()),
-			Choices:  types.StringValue(p.EnumValues),
+			Choices:  p.ChoiceLabels(),
 			Group:    types.StringValue(p.Group),
 			Hidden:   types.BoolValue(p.Hidden),
 			Advanced: types.BoolValue(p.Advanced),
