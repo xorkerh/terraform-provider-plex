@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Smart collections and playlists: a misspelled filter field now fails the
+  apply, listing the library's real fields. Plex itself ignores unknown
+  fields, so `unwatchd=1` used to match the whole library.
+
 ## v0.8.0 (2026-12-09)
 
 - New resource `plex_managed_user` and data source `plex_home_users`: Plex

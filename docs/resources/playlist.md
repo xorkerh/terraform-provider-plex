@@ -53,7 +53,7 @@ resource "plex_playlist" "unwatched" {
 
 ### Optional
 
-- `filter` (String) Smart playlist: a Plex library filter, the same form as `plex_collection`'s: `field=value` pairs joined with `&`, e.g. `unwatched=1` or `year>>=1980&year<<=1989`. Don't include `type=`; the provider adds it. Switching between a regular and a smart playlist makes a new one.
+- `filter` (String) Smart playlist: a Plex library filter, the same form as `plex_collection`'s: `field=value` pairs joined with `&`, e.g. `unwatched=1` or `year>>=1980&year<<=1989`. Don't include `type=`; the provider adds it. Field names are checked against the library on apply. Switching between a regular and a smart playlist makes a new one.
 - `items` (List of String) Regular playlist: the ids (rating keys) of what's in it, in play order. Each item can appear only once (Plex's rule). An empty list makes an empty playlist. The `plex_library_items` data source looks ids up by title. Switching between a regular and a smart playlist makes a new one.
 - `library_id` (String) Smart playlist: the library it draws from, e.g. `plex_library.movies.id`. A movie or TV library makes a `video` playlist (TV gives episodes), music makes `audio`, photos make `photo`. Changing it makes a new playlist.
 - `summary` (String) Description shown in Plex.

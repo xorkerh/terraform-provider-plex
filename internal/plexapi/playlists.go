@@ -79,13 +79,16 @@ func (p Playlist) SmartSource() (section, filter string) {
 	return section, strings.Join(keep, "&")
 }
 
-func (c *Client) smartURI(machineID string, in PlaylistInput) (string, error) {
+func (c *Client) smartURI(ctx context.Context, machineID string, in PlaylistInput) (string, error) {
 	k, ok := playlistKinds[in.LibraryType]
 	if !ok {
 		return "", fmt.Errorf("smart playlists aren't supported for %q libraries", in.LibraryType)
 	}
 	if k.playlist != in.Type {
 		return "", fmt.Errorf("a %s library makes %s playlists, not %s", in.LibraryType, k.playlist, in.Type)
+	}
+	if err := c.CheckFilter(ctx, in.Section, k.item, in.Filter); err != nil {
+		return "", err
 	}
 	return filterURI(machineID, in.Section, k.item, in.Filter), nil
 }
@@ -97,7 +100,7 @@ func (c *Client) smartURI(machineID string, in PlaylistInput) (string, error) {
 func (c *Client) CreatePlaylist(ctx context.Context, machineID string, in PlaylistInput) (string, error) {
 	q := url.Values{"type": {in.Type}, "title": {in.Title}}
 	if in.Smart {
-		uri, err := c.smartURI(machineID, in)
+		uri, err := c.smartURI(ctx, machineID, in)
 		if err != nil {
 			return "", err
 		}
@@ -174,7 +177,7 @@ func (c *Client) UpdatePlaylist(ctx context.Context, machineID, key string, in P
 		return err
 	}
 	if in.Smart {
-		uri, err := c.smartURI(machineID, in)
+		uri, err := c.smartURI(ctx, machineID, in)
 		if err != nil {
 			return err
 		}

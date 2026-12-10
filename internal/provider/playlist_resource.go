@@ -104,7 +104,7 @@ func (r *PlaylistResource) Schema(ctx context.Context, req resource.SchemaReques
 			"filter": schema.StringAttribute{
 				MarkdownDescription: "Smart playlist: a Plex library filter, the same form as `plex_collection`'s: " +
 					"`field=value` pairs joined with `&`, e.g. `unwatched=1` or `year>>=1980&year<<=1989`. " +
-					"Don't include `type=`; the provider adds it. " + kindNote,
+					"Don't include `type=`; the provider adds it. Field names are checked against the library on apply. " + kindNote,
 				Optional: true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(
 					func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {

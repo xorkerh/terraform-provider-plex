@@ -63,7 +63,7 @@ resource "plex_collection" "trilogy" {
 
 ### Optional
 
-- `filter` (String) Smart collection: a Plex library filter, `field=value` pairs joined with `&`. `>>=` means at least, `<<=` at most. Examples: `year>>=2000`, `title=Star Wars`, `unwatched=1`, `year>>=1980&year<<=1989`. Don't include `type=`; the provider adds it.
+- `filter` (String) Smart collection: a Plex library filter, `field=value` pairs joined with `&`. `>>=` means at least, `<<=` at most. Examples: `year>>=2000`, `title=Star Wars`, `unwatched=1`, `year>>=1980&year<<=1989`. Don't include `type=`; the provider adds it. `sort=` and `limit=` work too. Field names are checked against the library on apply, because Plex silently ignores one it doesn't know.
 - `items` (Set of String) Regular collection: the ids (rating keys) of what's in it. The `plex_library_items` data source looks them up by title. Switching between `items` and `filter` makes a new collection.
 - `mode` (String) Plex's Collection Mode: `default`, `hide`, `hide_items`, `show_items`. `hide` hides the collection itself; `hide_items` shows the collection in place of the movies in it; `show_items` shows both. `default` follows the library's own setting.
 - `poster` (String) Path to an image file (JPEG or PNG) to use as the poster. Changing the file, or someone picking another poster in Plex, shows up in the plan. Removing this leaves the current poster in place.
