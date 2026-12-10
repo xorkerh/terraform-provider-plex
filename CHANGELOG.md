@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.10.0 (2026-12-09)
 
 - New data source `plex_item`: find one movie, show or artist by its exact
   title (and year, for remakes), so configs can use
