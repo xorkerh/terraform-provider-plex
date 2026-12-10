@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## v1.0.0 (2026-12-09)
 
+The first stable release: from here on, breaking changes wait for 2.0.
+
+- Getting-started guide: a recipe for putting a collection on your own Home
+  screen without changing what friends see, and a `~> 1.0` version pin in
+  the install snippet.
 - **Breaking (1.0 schema review):**
   - `plex_library_settings` and `plex_server_settings`: `choices` is now a
     map from each allowed value to its label (`{ "0" = "Never", ... }`)
