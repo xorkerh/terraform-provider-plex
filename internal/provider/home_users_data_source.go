@@ -90,6 +90,7 @@ func (d *HomeUsersDataSource) Read(ctx context.Context, req datasource.ReadReque
 		return
 	}
 	state := HomeUsersDataSourceModel{ID: types.StringValue("home_users"), Users: []homeUserModel{}}
+	state.Users = []homeUserModel{} // an empty list, not null, when there are none
 	for _, u := range users {
 		profile := types.StringNull()
 		if u.RestrictionProfile != "" {

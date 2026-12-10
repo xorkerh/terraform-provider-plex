@@ -110,7 +110,8 @@ func (d *LibrariesDataSource) Read(ctx context.Context, req datasource.ReadReque
 	}
 
 	state := LibrariesDataSourceModel{ID: types.StringValue("libraries")}
-	for _, l := range libs { // "for each library l in libs"
+	state.Libraries = []LibraryModel{} // an empty list, not null, when there are none
+	for _, l := range libs {           // "for each library l in libs"
 		var locs []types.String
 		for _, loc := range l.Locations {
 			locs = append(locs, types.StringValue(loc.Path))

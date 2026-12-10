@@ -89,6 +89,7 @@ func (d *LibraryItemsDataSource) Read(ctx context.Context, req datasource.ReadRe
 		return
 	}
 	m.Items = make([]ItemModel, 0, len(items))
+	m.Items = []ItemModel{} // an empty list, not null, when there are none
 	for _, it := range items {
 		m.Items = append(m.Items, ItemModel{
 			ID:    types.StringValue(it.RatingKey),
