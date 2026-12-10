@@ -9,6 +9,15 @@
   library back to Plex's defaults.
 - New data source `plex_library_hubs`: all of a library's rows, to find
   their ids.
+- New guide: *Getting started*, including adopting an existing server with
+  `import` blocks and `terraform plan -generate-config-out`.
+- Importing a custom-sorted collection gives `ordered_items`, so the order
+  survives adoption.
+- A smart collection may say `sort = "release"` (what Plex reports for every
+  smart collection, and what generated config contains).
+- List data sources (`plex_shared_users`, `plex_webhooks`, `plex_libraries`,
+  `plex_library_items`, `plex_home_users` and the settings ones) return an
+  empty list instead of null when there's nothing, so `length()` works.
 
 ## v0.11.0 (2026-12-09)
 

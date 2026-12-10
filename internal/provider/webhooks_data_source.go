@@ -63,6 +63,9 @@ func (d *WebhooksDataSource) Read(ctx context.Context, req datasource.ReadReques
 		resp.Diagnostics.AddError("Reading webhooks", err.Error())
 		return
 	}
+	if urls == nil {
+		urls = []string{} // an empty list, not null, when there are none
+	}
 	list, diags := types.ListValueFrom(ctx, types.StringType, urls)
 	resp.Diagnostics.Append(diags...)
 	state := WebhooksDataSourceModel{ID: types.StringValue("webhooks"), URLs: list}

@@ -101,6 +101,7 @@ func (d *ServerSettingsDataSource) Read(ctx context.Context, req datasource.Read
 		return
 	}
 	state := ServerSettingsDataSourceModel{ID: types.StringValue(srv.MachineIdentifier)}
+	state.Settings = []ServerSettingInfo{} // an empty list, not null, when there are none
 	for _, p := range prefs {
 		state.Settings = append(state.Settings, ServerSettingInfo{
 			Name:     types.StringValue(p.ID),

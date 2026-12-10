@@ -99,6 +99,7 @@ func (d *LibrarySettingsDataSource) Read(ctx context.Context, req datasource.Rea
 		return
 	}
 	m.Settings = make([]LibrarySettingInfo, 0, len(prefs))
+	m.Settings = []LibrarySettingInfo{} // an empty list, not null, when there are none
 	for _, p := range prefs {
 		m.Settings = append(m.Settings, LibrarySettingInfo{
 			Name:    types.StringValue(p.ID),

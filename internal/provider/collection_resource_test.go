@@ -204,6 +204,14 @@ func TestAccCollectionResource_ordered(t *testing.T) {
 			},
 			{Config: testAccOrderedConfig(lib, "ordered_items = local.ids"),
 				Check: resource.ComposeAggregateTestCheckFunc(inOrder("0", "1"), sameID)},
+			// Import reads a custom-sorted collection back as ordered_items.
+			{ResourceName: r, ImportState: true, ImportStateVerify: true},
+			// A smart collection may say sort = "release" (what Plex reports,
+			// and what -generate-config-out writes), but nothing else.
+			{Config: testAccOrderedConfig(lib, "ordered_items = local.ids") + testAccSmartSort("release"),
+				PlanOnly: true, ExpectNonEmptyPlan: true},
+			{Config: testAccOrderedConfig(lib, "ordered_items = local.ids") + testAccSmartSort("alpha"),
+				PlanOnly: true, ExpectError: regexp.MustCompile(`Smart collections can't be sorted`)},
 			{Config: testAccOrderedConfig(lib, "items = local.ids"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(r, "items.#", "2"),
@@ -234,4 +242,15 @@ resource "plex_collection" "ordered" {
   %[2]s
 }
 `, lib, body)
+}
+
+func testAccSmartSort(sort string) string {
+	return fmt.Sprintf(`
+resource "plex_collection" "smart_sorted" {
+  library_id = "1"
+  title      = "tf-acc Smart Sorted"
+  filter     = "year>>=1900"
+  sort       = %q
+}
+`, sort)
 }

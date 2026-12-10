@@ -159,9 +159,11 @@ func (r *CollectionResource) ValidateConfig(ctx context.Context, req resource.Va
 		checkOrdered(ctx, m, &resp.Diagnostics)
 		return
 	}
-	if !m.Sort.IsNull() && !m.Filter.IsNull() {
+	// "release" is what Plex reports for every smart collection, so it's
+	// allowed (and is what -generate-config-out writes); anything else isn't.
+	if !m.Sort.IsNull() && !m.Sort.IsUnknown() && m.Sort.ValueString() != "release" && !m.Filter.IsNull() {
 		resp.Diagnostics.AddAttributeError(path.Root("sort"), "Smart collections can't be sorted here",
-			"A smart collection's order comes from its filter; Plex refuses a sort for it. Remove sort.")
+			"A smart collection's order comes from its filter; Plex refuses a sort for it. Remove sort (or leave it \"release\").")
 	}
 	hasItems := !m.Items.IsNull()
 	hasFilter := !m.Filter.IsNull()
@@ -287,7 +289,10 @@ func (r *CollectionResource) readInto(ctx context.Context, m *CollectionResource
 		return false
 	}
 	m.Filter = types.StringNull()
-	if !m.Ordered.IsNull() {
+	// Imported (neither set yet) with custom sort: the order is the point,
+	// so adopt it as ordered_items.
+	imported := m.Items.IsNull() && m.Ordered.IsNull()
+	if !m.Ordered.IsNull() || (imported && m.Sort.ValueString() == "custom") {
 		// In Plex's order (sort custom), so a hand reorder shows as drift.
 		v, d := types.ListValueFrom(ctx, types.StringType, ids)
 		diags.Append(d...)
