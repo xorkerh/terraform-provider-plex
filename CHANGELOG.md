@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.0 (unreleased)
+## v1.3.0 (2026-12-11)
 
 - New `plex_item_art` resource: a custom poster, background or theme
   music for a movie, show, season, episode, artist, album or track,
@@ -17,9 +17,15 @@
   list, replacing the agent's, and lock them. Which kinds an item can have
   is checked at plan time. Removing a kind puts back the list it had
   before; after an import it unlocks the kind and refreshes the item.
+- `plex_playlist` can make a playlist for a managed user of your Plex
+  Home with `managed_user_id`: it shows in their Plex, not yours. The
+  provider switches to the user (no PIN needed) and works with their
+  token, which only reaches the server once something is shared with
+  them. Import with `<managed user id>:<playlist id>`.
 - Notes on Plex's API: backgrounds and theme music, the `upload://art/`
   id, and how to undo an upload; item settings and the `showOrdering` 500;
-  genres, moods and the other tag kinds.
+  genres, moods and the other tag kinds; acting as a managed user, and why
+  the owner's token can't delete their playlists.
 
 ## v1.2.0 (2026-12-10)
 

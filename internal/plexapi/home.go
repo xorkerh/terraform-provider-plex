@@ -108,3 +108,65 @@ func (c *Client) DeleteManagedUser(ctx context.Context, id int) error {
 }
 
 func managedUserURL(id int) string { return fmt.Sprintf("%s/%d", managedUsersURL, id) }
+
+// resourcesURL lists the servers an account can reach, each with the
+// token that account uses on it.
+const resourcesURL = "https://clients.plex.tv/api/v2/resources"
+
+// ErrNoAccess means a managed user can't reach this server: nothing has
+// been shared with them yet.
+var ErrNoAccess = errors.New("this managed user has no access to the server")
+
+// AsManagedUser returns a client for the same server that acts as one of
+// the Home's managed users, for things a user owns, such as playlists. The
+// owner can switch to a managed user without its PIN. The user's own
+// plex.tv token lists the servers they can use and the token for each, so
+// the user needs a share on this server first. Returns ErrNotFound if
+// there's no such managed user and ErrNoAccess if nothing is shared.
+//
+// The owner's token can read and edit a managed user's playlist, but a
+// DELETE answers 200 and leaves it in place, so writes go through this.
+func (c *Client) AsManagedUser(ctx context.Context, id int) (*Client, error) {
+	c.asUserMu.Lock()
+	defer c.asUserMu.Unlock()
+	if uc := c.asUser[id]; uc != nil {
+		return uc, nil
+	}
+	u, err := c.ManagedUser(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var sw struct {
+		AuthToken string `json:"authToken"`
+	}
+	if err := c.do(ctx, http.MethodPost, homeUsersURL+"/"+u.UUID+"/switch", nil, nil, &sw); err != nil {
+		return nil, fmt.Errorf("switching to managed user %d: %w", id, err)
+	}
+	if sw.AuthToken == "" {
+		return nil, fmt.Errorf("switching to managed user %d: plex.tv sent no token", id)
+	}
+	srv, err := c.GetServer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var res []struct {
+		ClientIdentifier string `json:"clientIdentifier"`
+		AccessToken      string `json:"accessToken"`
+	}
+	as := New(c.BaseURL, sw.AuthToken, "")
+	as.HTTPClient, as.UserAgent, as.retryDelay = c.HTTPClient, c.UserAgent, c.retryDelay
+	if err := as.do(ctx, http.MethodGet, resourcesURL, nil, nil, &res); err != nil {
+		return nil, fmt.Errorf("listing managed user %d's servers: %w", id, err)
+	}
+	for _, r := range res {
+		if r.ClientIdentifier == srv.MachineIdentifier && r.AccessToken != "" {
+			as.Token = r.AccessToken
+			if c.asUser == nil {
+				c.asUser = map[int]*Client{}
+			}
+			c.asUser[id] = as
+			return as, nil
+		}
+	}
+	return nil, fmt.Errorf("managed user %d: %w", id, ErrNoAccess)
+}

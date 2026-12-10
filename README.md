@@ -36,7 +36,7 @@ For automatic collections from lists, and poster overlays, use
 | `plex_server_settings` resource | works |
 | `data "plex_server_settings"` | works |
 | `plex_collection` resource (regular, in a set order, and smart, with mode, sort and poster) | works |
-| `plex_playlist` resource (regular, in order, and smart) | works |
+| `plex_playlist` resource (regular, in order, and smart; yours or a managed user's) | works |
 | `plex_webhook` resource and `plex_webhooks` data source (Plex Pass) | works |
 | `plex_library_hubs` resource and data source (Recommended and Home screen rows) | works |
 | `plex_managed_user` resource and `plex_home_users` data source (Plex Home) | works |
