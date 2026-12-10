@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New resource `plex_webhook` and data source `plex_webhooks`: webhook URLs
+  on the plex.tv account (Plex Pass). Each resource manages one URL and
+  leaves the account's other webhooks alone.
 - New resource `plex_playlist`: regular playlists (an ordered list of
   items; reordering in Plex shows in the plan and apply puts the order
   back) and smart ones (a library filter, changed in place). Playlists

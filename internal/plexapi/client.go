@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,8 @@ type Client struct {
 	Token      string // X-Plex-Token; never logged
 	HTTPClient *http.Client
 	UserAgent  string
+
+	webhookMu sync.Mutex // plex.tv replaces the whole webhook list on each write
 }
 
 // New returns a client with sane timeouts.
