@@ -51,6 +51,39 @@ For automatic collections from lists, and poster overlays, use
 | `plex_item_tags` resource (genres, moods, styles, directors... as exact lists) | works |
 | `plex_item_settings` resource (a show's episode ordering, sorting, languages...) | works |
 
+## Not planned, and why
+
+Terraform describes how things should *be*, and puts them back when they
+drift. Some parts of Plex don't fit that model, so this provider leaves
+them alone on purpose.
+
+- **Collections from lists, and poster overlays.** Building a collection
+  from an IMDb or Trakt list, or stamping "4K" and ratings onto posters,
+  means re-checking outside sources and redrawing images on a schedule.
+  That's a job runner, not a description of state.
+  [Kometa](https://kometa.wiki/) does it well. Point it at the
+  collections and items Terraform doesn't manage, and the two work side
+  by side.
+- **Match, refresh, analyze and scan.** These are actions, not settings.
+  A resource that "refreshes" either does it on every apply or never
+  again after the first. Fix a wrong match once in the web app.
+  `plex_item_metadata` then locks the fields you care about, so a later
+  refresh can't undo them.
+- **Intro and credit markers.** Plex finds these itself by analyzing each
+  file, and finds them again when a file is replaced or re-analyzed.
+  Declared markers would fight Plex's own detection.
+- **Watched state, ratings and play progress.** They change every time
+  someone presses play, and they belong to each viewer. Managing them
+  would mean every plan shows drift, or an apply quietly undoes what
+  people actually watched.
+- **Each app's layout.** Which libraries an app pins to its sidebar, and
+  in what order, is chosen per person in each Plex app. The server-side
+  part, which rows a library shows and which reach the Home screen, is
+  `plex_library_hubs`.
+
+Something else missing? Open an issue. Requests that fit the model above
+are welcome.
+
 ## Usage
 
 ```hcl
