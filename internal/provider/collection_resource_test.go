@@ -155,3 +155,83 @@ func testPNG(t *testing.T) string {
 	}
 	return p
 }
+
+// ordered_items: created in order, reordered, a hand reorder in Plex put
+// back, then switched to items in place. Plus the config checks.
+func TestAccCollectionResource_ordered(t *testing.T) {
+	lib := testAccItemsLibrary()
+	const r, d = "plex_collection.ordered", "data.plex_library_items.test"
+	var id string
+	saveID := resource.TestCheckResourceAttrWith(r, "id", func(v string) error { id = v; return nil })
+	sameID := resource.TestCheckResourceAttrWith(r, "id", func(v string) error {
+		if v != id {
+			return fmt.Errorf("collection was replaced: id %s, was %s", v, id)
+		}
+		return nil
+	})
+	inOrder := func(first, second string) resource.TestCheckFunc {
+		return resource.ComposeAggregateTestCheckFunc(
+			resource.TestCheckResourceAttr(r, "ordered_items.#", "2"),
+			resource.TestCheckResourceAttrPair(r, "ordered_items.0", d, "items."+first+".id"),
+			resource.TestCheckResourceAttrPair(r, "ordered_items.1", d, "items."+second+".id"),
+			resource.TestCheckResourceAttr(r, "sort", "custom"),
+		)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCollectionDestroyed,
+		Steps: []resource.TestStep{
+			{Config: testAccOrderedConfig(lib, "ordered_items = [local.ids[1], local.ids[0]]"),
+				Check: resource.ComposeAggregateTestCheckFunc(inOrder("1", "0"), saveID)},
+			{Config: testAccOrderedConfig(lib, "ordered_items = local.ids"),
+				Check: resource.ComposeAggregateTestCheckFunc(inOrder("0", "1"), sameID)},
+			// Someone drags them around in Plex: the apply puts them back.
+			{
+				PreConfig: func() {
+					c := testAccClient()
+					ids, err := c.CollectionItems(context.Background(), id)
+					if err == nil && len(ids) == 2 {
+						err = c.OrderCollection(context.Background(), id, []string{ids[1], ids[0]})
+					}
+					if err != nil {
+						t.Fatal(err)
+					}
+				},
+				Config:             testAccOrderedConfig(lib, "ordered_items = local.ids"),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{Config: testAccOrderedConfig(lib, "ordered_items = local.ids"),
+				Check: resource.ComposeAggregateTestCheckFunc(inOrder("0", "1"), sameID)},
+			{Config: testAccOrderedConfig(lib, "items = local.ids"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(r, "items.#", "2"),
+					resource.TestCheckNoResourceAttr(r, "ordered_items.#"),
+					resource.TestCheckResourceAttr(r, "sort", "release"),
+					sameID)},
+			{Config: testAccOrderedConfig(lib, "ordered_items = [local.ids[0], local.ids[0]]"),
+				ExpectError: regexp.MustCompile(`Item listed twice`)},
+			{Config: testAccOrderedConfig(lib, "ordered_items = local.ids\n  sort = \"alpha\""),
+				ExpectError: regexp.MustCompile(`ordered_items needs custom sort`)},
+			{Config: testAccOrderedConfig(lib, "ordered_items = local.ids\n  items = local.ids"),
+				ExpectError: regexp.MustCompile(`Choose one`)},
+		},
+	})
+}
+
+func testAccOrderedConfig(lib, body string) string {
+	return fmt.Sprintf(`
+data "plex_library_items" "test" { library_id = %[1]q }
+
+locals {
+  ids = slice([for i in data.plex_library_items.test.items : i.id], 0, 2)
+}
+
+resource "plex_collection" "ordered" {
+  library_id = %[1]q
+  title      = "tf-acc Ordered"
+  %[2]s
+}
+`, lib, body)
+}

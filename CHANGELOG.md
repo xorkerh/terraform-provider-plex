@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `plex_collection` takes `ordered_items`: a list instead of the `items` set,
+  kept in that order (sort `custom`), for series that should play in story
+  order rather than release order. A reorder in Plex shows up as drift.
+  Moving between `items` and `ordered_items` changes the collection in place.
+
 ## v0.10.0 (2026-12-09)
 
 - New data source `plex_item`: find one movie, show or artist by its exact

@@ -105,6 +105,10 @@ func (r *CollectionResource) ModifyPlan(ctx context.Context, req resource.Modify
 	if resp.Diagnostics.HasError() || config.Poster.IsUnknown() {
 		return
 	}
+	// ordered_items with no sort in the config means custom, not the default.
+	if !config.Ordered.IsNull() && config.Sort.IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("sort"), types.StringValue("custom"))...)
+	}
 	var sum types.String
 	if config.Poster.IsNull() {
 		if req.State.Raw.IsNull() || len(resp.RequiresReplace) > 0 {
@@ -162,5 +166,51 @@ func (r *CollectionResource) readExtras(ctx context.Context, m *CollectionResour
 		m.PosterSHA1 = types.StringValue(h)
 	} else {
 		m.PosterSHA1 = types.StringNull() // Plex's own collage, or an agent's poster
+	}
+}
+
+// checkOrdered validates ordered_items: alone (no items, no filter), not
+// empty, no repeats, and sort (if set) custom.
+func checkOrdered(ctx context.Context, m CollectionResourceModel, diags *diag.Diagnostics) {
+	if !m.Items.IsNull() || !m.Filter.IsNull() {
+		diags.AddAttributeError(path.Root("ordered_items"), "Choose one",
+			"Set ordered_items, items or filter: only one of them.")
+		return
+	}
+	if !m.Sort.IsNull() && !m.Sort.IsUnknown() && m.Sort.ValueString() != "custom" {
+		diags.AddAttributeError(path.Root("sort"), "ordered_items needs custom sort",
+			fmt.Sprintf("sort = %q would override the order you listed. Remove sort, or set it to \"custom\".", m.Sort.ValueString()))
+	}
+	var ids []types.String
+	diags.Append(m.Ordered.ElementsAs(ctx, &ids, false)...)
+	if len(ids) == 0 {
+		diags.AddAttributeError(path.Root("ordered_items"), "Empty collection",
+			"ordered_items needs at least one id. (Is the expression that builds it matching nothing?)")
+	}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if id.IsUnknown() {
+			continue
+		}
+		if seen[id.ValueString()] {
+			diags.AddAttributeError(path.Root("ordered_items"), "Item listed twice",
+				fmt.Sprintf("%s is in ordered_items more than once; a collection holds each item once.", id.ValueString()))
+		}
+		seen[id.ValueString()] = true
+	}
+}
+
+// applyOrder puts ordered_items in order after the items are in place.
+func (r *CollectionResource) applyOrder(ctx context.Context, plan *CollectionResourceModel, diags *diag.Diagnostics) {
+	if plan.Ordered.IsNull() || diags.HasError() {
+		return
+	}
+	var ids []string
+	if d := plan.Ordered.ElementsAs(ctx, &ids, false); d.HasError() {
+		diags.Append(d...)
+		return
+	}
+	if err := r.client.OrderCollection(ctx, plan.ID.ValueString(), ids); err != nil {
+		diags.AddError("Ordering the collection", err.Error())
 	}
 }

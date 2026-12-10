@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -43,6 +42,7 @@ type CollectionResourceModel struct {
 	Title     types.String `tfsdk:"title"`
 	Summary   types.String `tfsdk:"summary"`
 	Items     types.Set    `tfsdk:"items"`
+	Ordered   types.List   `tfsdk:"ordered_items"`
 	Filter    types.String `tfsdk:"filter"`
 
 	Mode       types.String `tfsdk:"mode"`
@@ -91,13 +91,16 @@ func (r *CollectionResource) Schema(ctx context.Context, req resource.SchemaRequ
 					"Switching between `items` and `filter` makes a new collection.",
 				Optional:    true,
 				ElementType: types.StringType,
-				PlanModifiers: []planmodifier.Set{setplanmodifier.RequiresReplaceIf(
-					func(ctx context.Context, req planmodifier.SetRequest, resp *setplanmodifier.RequiresReplaceIfFuncResponse) {
-						resp.RequiresReplace = !req.State.Raw.IsNull() && switchesKind(req.StateValue.IsNull(), req.PlanValue.IsNull())
-					},
-					"Switching between a regular and a smart collection makes a new one.",
-					"Switching between a regular and a smart collection makes a new one.",
-				)},
+			},
+			// No replace modifier on items or ordered_items: filter's catches a
+			// switch between regular and smart in either direction, and moving
+			// between items and ordered_items is an in-place change.
+			"ordered_items": schema.ListAttribute{
+				MarkdownDescription: "Regular collection in a set order: like `items`, but the collection " +
+					"shows them in this order (`sort` becomes `custom`). Reordering them by hand in Plex " +
+					"shows up in the next plan. Set this or `items`, not both.",
+				Optional:    true,
+				ElementType: types.StringType,
 			},
 			"mode": schema.StringAttribute{
 				MarkdownDescription: "Plex's Collection Mode: " + quoted(choiceNames(collectionModes)) + ". " +
@@ -147,11 +150,15 @@ func (r *CollectionResource) Schema(ctx context.Context, req resource.SchemaRequ
 func (r *CollectionResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var m CollectionResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
-	if resp.Diagnostics.HasError() || m.Items.IsUnknown() || m.Filter.IsUnknown() {
+	if resp.Diagnostics.HasError() || m.Items.IsUnknown() || m.Filter.IsUnknown() || m.Ordered.IsUnknown() {
 		return
 	}
 	checkChoice(collectionModes, "mode", m.Mode, &resp.Diagnostics)
 	checkChoice(collectionSorts, "sort", m.Sort, &resp.Diagnostics)
+	if !m.Ordered.IsNull() {
+		checkOrdered(ctx, m, &resp.Diagnostics)
+		return
+	}
 	if !m.Sort.IsNull() && !m.Filter.IsNull() {
 		resp.Diagnostics.AddAttributeError(path.Root("sort"), "Smart collections can't be sorted here",
 			"A smart collection's order comes from its filter; Plex refuses a sort for it. Remove sort.")
@@ -196,7 +203,11 @@ func (r *CollectionResource) input(ctx context.Context, m CollectionResourceMode
 		return in, "", fmt.Errorf("reading library %s: %w", in.Section, err)
 	}
 	in.LibraryType = lib.Type
-	if m.Filter.IsNull() {
+	if !m.Ordered.IsNull() {
+		if d := m.Ordered.ElementsAs(ctx, &in.Items, false); d.HasError() {
+			return in, "", errors.New(fmt.Sprint(d))
+		}
+	} else if m.Filter.IsNull() {
 		if d := m.Items.ElementsAs(ctx, &in.Items, false); d.HasError() {
 			return in, "", errors.New(fmt.Sprint(d))
 		}
@@ -233,6 +244,7 @@ func (r *CollectionResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 	r.applyExtras(ctx, &plan, nil, &resp.Diagnostics)
+	r.applyOrder(ctx, &plan, &resp.Diagnostics)
 	r.readInto(ctx, &plan, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -274,13 +286,20 @@ func (r *CollectionResource) readInto(ctx context.Context, m *CollectionResource
 		diags.AddError("Reading collection items", err.Error())
 		return false
 	}
+	m.Filter = types.StringNull()
+	if !m.Ordered.IsNull() {
+		// In Plex's order (sort custom), so a hand reorder shows as drift.
+		v, d := types.ListValueFrom(ctx, types.StringType, ids)
+		diags.Append(d...)
+		m.Ordered, m.Items = v, types.SetNull(types.StringType)
+		return false
+	}
 	v, d := types.SetValueFrom(ctx, types.StringType, ids)
 	if d.HasError() {
 		diags.AddError("Reading collection items", fmt.Sprint(d))
 		return false
 	}
 	m.Items = v
-	m.Filter = types.StringNull()
 	return false
 }
 
@@ -302,6 +321,7 @@ func (r *CollectionResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 	r.applyExtras(ctx, &plan, &state, &resp.Diagnostics)
+	r.applyOrder(ctx, &plan, &resp.Diagnostics)
 	r.readInto(ctx, &plan, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
