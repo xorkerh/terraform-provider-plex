@@ -367,6 +367,11 @@ func (r *ItemSettingsResource) ImportState(ctx context.Context, req resource.Imp
 		return
 	}
 	prefs, err := r.client.ListItemPrefs(ctx, key)
+	if errors.Is(err, plexapi.ErrNotFound) {
+		resp.Diagnostics.AddError("No such item",
+			fmt.Sprintf("This Plex server has no item with rating key %q. The plex_item data source looks items up by title.", key))
+		return
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Reading the item's settings", err.Error())
 		return

@@ -95,12 +95,30 @@ resource "plex_playlist" "kid_smart" {
 					resource.TestCheckResourceAttrPair(addr, "items.1", "data.plex_library_items.movies", "items.0.id"),
 				),
 			},
+			// The data source finds it among the kid's playlists, not the owner's.
+			{
+				Config: cfg(regular("tf-acc kid list 2", "[local.ids[1], local.ids[0]]") + `
+data "plex_playlist" "kid" {
+  managed_user_id = plex_shared_user.kid.managed_user_id
+  title           = "tf-acc kid list 2"
+}
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPair("data.plex_playlist.kid", "id", addr, "id"),
+					resource.TestCheckResourceAttr("data.plex_playlist.kid", "items.#", "2"),
+				),
+			},
 			{
 				ResourceName: addr, ImportState: true, ImportStateVerify: true,
 				ImportStateIdFunc: func(s *terraform.State) (string, error) {
 					rs := s.RootModule().Resources[addr]
 					return rs.Primary.Attributes["managed_user_id"] + ":" + rs.Primary.ID, nil
 				},
+			},
+			// The owner's own playlists don't include it.
+			{
+				Config:      cfg(regular("tf-acc kid list 2", "[local.ids[1], local.ids[0]]")) + `data "plex_playlist" "owner" { title = "tf-acc kid list 2" }`,
+				ExpectError: regexp.MustCompile(`This account has no playlist`),
 			},
 			// Removing the playlists (user and share stay) must really delete
 			// them. The owner's token can still read them by id, so it checks.

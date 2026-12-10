@@ -117,6 +117,8 @@ func (p *PlexProvider) DataSources(ctx context.Context) []func() datasource.Data
 		NewHomeUsersDataSource,
 		NewItemDataSource,
 		NewLibraryHubsDataSource,
+		NewCollectionDataSource,
+		NewPlaylistDataSource,
 	}
 }
 
