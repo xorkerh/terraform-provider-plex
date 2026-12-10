@@ -103,7 +103,8 @@ data "plex_server" "this" {}
 
 ## Development
 
-Requires Go and Terraform.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide: tests, the
+opt-in plex.tv tests, and what a PR needs. In short, it requires Go and Terraform.
 
 ```sh
 go install .          # builds into $GOPATH/bin

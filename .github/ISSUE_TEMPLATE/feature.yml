@@ -1,0 +1,28 @@
+name: Feature request
+description: Something you'd like the provider to manage.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the README's [Not planned, and why](https://github.com/xorkerh/terraform-provider-plex#not-planned-and-why) first. Some things are left out on purpose.
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to manage
+      description: Where it is in the Plex web app, and what you'd want your config to say.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What it would let you do that you can't today.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Helping
+      options:
+        - label: I'd like to open a PR for this (see CONTRIBUTING.md).
