@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.0 (unreleased)
+
+- New `plex_item_art` resource: a custom poster, background or theme
+  music for a movie, show, season, episode, artist, album or track,
+  uploaded from a file. A changed file, or someone picking another image
+  in Plex, shows in the plan. Each one is locked against refreshes.
+  Removing one puts back what the item had before.
+- Notes on Plex's API: backgrounds and theme music, the `upload://art/`
+  id, and how to undo an upload.
+
 ## v1.2.0 (2026-12-10)
 
 - New `plex_item_metadata` resource: set and lock an item's title, sort

@@ -97,6 +97,7 @@ func (p *PlexProvider) Resources(ctx context.Context) []func() resource.Resource
 		NewManagedUserResource,
 		NewItemLabelsResource,
 		NewItemMetadataResource,
+		NewItemArtResource,
 		NewLibraryHubsResource,
 	}
 }
