@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.11.0 (2026-12-09)
 
 - `plex_collection` takes `ordered_items`: a list instead of the `items` set,
   kept in that order (sort `custom`), for series that should play in story
