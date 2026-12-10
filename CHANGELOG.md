@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.4.0 (unreleased)
+## v1.4.0 (2026-12-10)
 
 - README: a "Not planned, and why" section. It covers list-based
   collections and overlays (use Kometa), match/refresh/scan, intro and
@@ -24,7 +24,7 @@
 - Notes on Plex's API: online media sources (`opt_outs`), their defaults,
   and that plex.tv takes any key.
 
-## v1.3.0 (2026-12-11)
+## v1.3.0 (2026-12-10)
 
 - New `plex_item_art` resource: a custom poster, background or theme
   music for a movie, show, season, episode, artist, album or track,
