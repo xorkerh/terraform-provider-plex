@@ -36,3 +36,11 @@ resource "plex_collection" "trilogy" {
   sort       = "alpha"
   poster     = "${path.module}/posters/trilogy.jpg"
 }
+
+# A series in story order: ordered_items keeps the order listed here
+# (sort becomes "custom"). Dragging them around in Plex shows in the plan.
+resource "plex_collection" "saga" {
+  library_id    = plex_library.movies.id
+  title         = "The Example Saga"
+  ordered_items = [for t in ["Example Prequel", "Example One", "Example Two"] : local.movie_ids[t]]
+}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -175,6 +176,30 @@ func (c *Client) CollectionItems(ctx context.Context, key string) ([]string, err
 		ids = append(ids, m.RatingKey)
 	}
 	return ids, nil
+}
+
+// OrderCollection puts a regular collection's items in the given order
+// (Plex shows it when the collection's sort is custom). It moves each item
+// after the one before it, starting from the top, and does nothing if the
+// order is already right.
+func (c *Client) OrderCollection(ctx context.Context, key string, ids []string) error {
+	cur, err := c.CollectionItems(ctx, key)
+	if err != nil {
+		return err
+	}
+	if slices.Equal(cur, ids) {
+		return nil
+	}
+	for i, id := range ids {
+		var q url.Values
+		if i > 0 {
+			q = url.Values{"after": {ids[i-1]}}
+		}
+		if err := c.do(ctx, http.MethodPut, "/library/collections/"+key+"/items/"+id+"/move", q, nil, nil); err != nil {
+			return fmt.Errorf("moving item %s: %w", id, err)
+		}
+	}
+	return nil
 }
 
 // UpdateCollection brings an existing collection in line with in: title,
