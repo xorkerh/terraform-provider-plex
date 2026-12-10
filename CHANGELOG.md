@@ -2,6 +2,9 @@
 
 ## v1.4.0 (unreleased)
 
+- README: a "Not planned, and why" section. It covers list-based
+  collections and overlays (use Kometa), match/refresh/scan, intro and
+  credit markers, watched state, and each app's layout.
 - New `plex_online_media_sources` resource: the account's Settings →
   Online Media Sources page. Turn Plex's own Movies & Shows and Live TV
   on, off or off for managed users only, and the Discover extras
