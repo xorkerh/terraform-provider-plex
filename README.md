@@ -44,6 +44,7 @@ For automatic collections from lists, and poster overlays, use
 | `data "plex_library_settings"` (and `plex_library.settings`) | works |
 | `data "plex_item"` and `plex_item_labels` resource | works |
 | `plex_item_metadata` resource (title, sort title, summary, dates...) | works |
+| `plex_item_art` resource (poster, background and theme music from files) | works |
 
 ## Usage
 

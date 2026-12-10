@@ -159,7 +159,16 @@ library section key or an item's rating key.
 |---|---|
 | Upload and select | `POST /library/metadata/{key}/posters` with the image bytes as the body |
 | List (one is `selected`) | `GET /library/metadata/{key}/posters` |
-| Back to Plex's own | `PUT /library/metadata/{key}/poster?url=default://` |
+| Select one | `PUT /library/metadata/{key}/poster?url={its id}` |
+| Back to Plex's own (collections) | `PUT /library/metadata/{key}/poster?url=default://` |
+
+Backgrounds and theme music work the same way, for collections and items:
+
+| Kind | List and upload | Select | Upload id | Field it locks |
+|---|---|---|---|---|
+| Poster | `/posters` | `/poster` | `upload://posters/{sha1}` | `thumb` |
+| Background | `/arts` | `/art` | `upload://art/{sha1}` (singular!) | `art` |
+| Theme music | `/themes` | `/theme` | `upload://themes/{sha1}` | `theme` |
 
 - **An uploaded poster's id is `upload://posters/{sha1}`, where `{sha1}`
   is the SHA-1 of the image file you sent.** So you can tell exactly
@@ -167,6 +176,14 @@ library section key or an item's rating key.
   to spot a changed poster.
 - Uploading an image that's already in the list just selects it again.
 - A collection's default poster is a collage of its items, `default://`.
+- **Uploading or selecting locks the field**, so a refresh won't change
+  it. **Unlocking doesn't change the selection back**, and neither does a
+  refresh afterwards (at least for an item with no agent): to undo an
+  upload, select the old choice by id, then unlock.
+- **No theme music** is `DELETE /library/metadata/{key}/theme`. (`PUT
+  .../theme?url=` with nothing answers 400.)
+- **Uploads can't be deleted.** `DELETE` on the list answers 404; they
+  stay in the list of choices for good.
 
 ## Item metadata and labels
 
