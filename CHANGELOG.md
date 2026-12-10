@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.6.0 (2026-12-09)
 
 - New resource `plex_webhook` and data source `plex_webhooks`: webhook URLs
   on the plex.tv account (Plex Pass). Each resource manages one URL and
