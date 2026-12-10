@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.3.0 (unreleased)
+## v1.3.0 (2026-12-11)
 
 - New `plex_item_art` resource: a custom poster, background or theme
   music for a movie, show, season, episode, artist, album or track,
