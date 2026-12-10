@@ -112,6 +112,9 @@ func (c *Client) CreateCollection(ctx context.Context, machineID string, in Coll
 	q.Set("title", in.Title)
 	q.Set("sectionId", in.Section)
 	if in.Smart {
+		if err := c.CheckFilter(ctx, in.Section, typ, in.Filter); err != nil {
+			return "", err
+		}
 		q.Set("smart", "1")
 		q.Set("uri", filterURI(machineID, in.Section, typ, in.Filter))
 	} else {
@@ -184,6 +187,9 @@ func (c *Client) UpdateCollection(ctx context.Context, machineID, key string, in
 	if in.Smart {
 		typ, err := itemType(in.LibraryType)
 		if err != nil {
+			return err
+		}
+		if err := c.CheckFilter(ctx, in.Section, typ, in.Filter); err != nil {
 			return err
 		}
 		q := url.Values{"uri": {filterURI(machineID, in.Section, typ, in.Filter)}}

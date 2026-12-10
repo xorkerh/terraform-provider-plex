@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -65,6 +66,12 @@ func TestAccCollectionResource(t *testing.T) {
 					resource.TestCheckResourceAttr("plex_collection.regular", "poster_sha1", testPNGSHA1),
 					resource.TestCheckResourceAttr("plex_collection.smart", "mode", "hide_items"),
 				),
+			},
+			// A misspelled filter field is refused: Plex itself would ignore it
+			// and quietly match the whole library.
+			{
+				Config:      testAccCollectionConfig(lib, "tf-acc Renamed", "hello", "local.ids", `"yeer>>=2000"`, extras),
+				ExpectError: regexp.MustCompile(`unknown filter field "yeer"`),
 			},
 			// 3. Import both and check every attribute matches.
 			// poster is a local path: Plex only knows the image, not where it came from.

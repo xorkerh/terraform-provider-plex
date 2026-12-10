@@ -97,6 +97,24 @@ library section key or an item's rating key.
 - Plex can't turn a regular collection into a smart one or back. It has
   to be recreated.
 
+### Smart filters
+
+- The field catalogue for a library is
+  `GET /library/sections/<key>/all?type=<n>&includeMeta=1&X-Plex-Container-Size=0`:
+  `MediaContainer.Meta.Type[].Field[].key`, plus `FieldType[].Operator` per
+  field type (tag: `=` `!=`; integer: `=` `!=` `>>=` `<<=`; string adds `==`
+  `!==` `<=` `>=` (begins/ends with); date: `>>=` `<<=`).
+- Show and music libraries prefix fields with the item type (`show.genre`,
+  `episode.unwatched`, `track.mood`); the bare name works for the type you
+  filter on.
+- **Unknown fields are silently ignored** (`bogusfield=1` → 200, matches
+  everything). The provider checks names against the catalogue first.
+- Change a smart collection's filter with
+  `PUT /library/collections/<key>/items?uri=server://.../all?type=1&...`.
+  Adding an item to a smart collection that way answers 400.
+- Non-field keys: `sort=titleSort:desc`, `limit=`, and `push=1&...&or=1&...&pop=1`
+  for "match any" groups (as the web app writes them).
+
 ## Playlists
 
 | What | Call |

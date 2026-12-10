@@ -128,7 +128,8 @@ func (r *CollectionResource) Schema(ctx context.Context, req resource.SchemaRequ
 			"filter": schema.StringAttribute{
 				MarkdownDescription: "Smart collection: a Plex library filter, `field=value` pairs joined with `&`. " +
 					"`>>=` means at least, `<<=` at most. Examples: `year>>=2000`, `title=Star Wars`, " +
-					"`unwatched=1`, `year>>=1980&year<<=1989`. Don't include `type=`; the provider adds it.",
+					"`unwatched=1`, `year>>=1980&year<<=1989`. Don't include `type=`; the provider adds it. " +
+					"`sort=` and `limit=` work too. Field names are checked against the library on apply, because Plex silently ignores one it doesn't know.",
 				Optional: true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(
 					func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
