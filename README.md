@@ -1,6 +1,6 @@
 # terraform-provider-plex
 
-A Terraform provider for [Plex Media Server](https://www.plex.tv/). **Work in progress.**
+A Terraform provider for [Plex Media Server](https://www.plex.tv/).
 
 Manage the server as code: libraries, who it's shared with and what they can
 see, server settings, collections, playlists, labels and webhooks, all
@@ -10,6 +10,19 @@ adopt it without recreating anything.
 
 For automatic collections from lists, and poster overlays, use
 [Kometa](https://kometa.wiki/); the two work side by side.
+
+## Documentation
+
+- **[Getting started](docs/guides/getting-started.md)**: install, adopt an
+  existing server, and worked recipes.
+- **[Resources](docs/resources/) and [data sources](docs/data-sources/)**:
+  every attribute, with examples. Plex's own quirks that change how a
+  resource behaves are called out there, e.g. why a managed user's filter
+  change replaces the share.
+- **[Notes on Plex's API](contributing/plex-api.md)**: Plex's API is mostly
+  undocumented. This is everything we've learned by probing it: endpoints,
+  quirks, and the calls that look right but don't work. Useful even if you
+  never touch Terraform.
 
 ## Status
 

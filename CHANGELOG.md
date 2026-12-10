@@ -10,6 +10,9 @@
   fills in `managed_user_id`.
 - `plex_shared_users`: new `managed_user_id` on each share (null except
   for managed users), to find the share id to import.
+- README: a Documentation section pointing at the guide, the per-resource
+  docs, and the notes on Plex's undocumented API (now including how
+  sharing with managed users behaves).
 
 ## v1.0.0 (2026-12-09)
 
