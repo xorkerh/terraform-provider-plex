@@ -38,6 +38,12 @@ type Share struct {
 	SharingSettings SharingSettings `json:"sharingSettings"`
 }
 
+// IsManaged says the share is with a managed user of the owner's Plex
+// Home: those have a plex.tv id but no username or email.
+func (s Share) IsManaged() bool {
+	return s.InvitedID != 0 && s.Invited.Username == "" && s.InvitedEmail == ""
+}
+
 // SharingSettings are the person's restrictions. plex.tv keeps ONE set per
 // person, not per server: every server the account shares with them gets
 // the same ones. Filters look like "contentRating=G,PG|label!=scary";
@@ -94,11 +100,52 @@ func (c *Client) GetShare(ctx context.Context, machineID string, id int) (*Share
 		return nil, err
 	}
 	for _, s := range shares {
-		if s.ID == id {
-			return &s, nil
+		if s.ID != id {
+			continue
 		}
+		if s.IsManaged() {
+			if err := c.managedSettings(ctx, &s); err != nil {
+				return nil, err
+			}
+		}
+		return &s, nil
 	}
 	return nil, ErrNotFound
+}
+
+// plex.tv's older user list, which (unlike the share list) has a managed
+// user's real restrictions. XML only.
+const usersURL = "https://plex.tv/api/users"
+
+// managedSettings fills in a managed user's restrictions. The share list
+// reports them as unset even when they're not (probed 2026-12-09).
+func (c *Client) managedSettings(ctx context.Context, s *Share) error {
+	var r struct {
+		Users []struct {
+			ID                int    `xml:"id,attr"`
+			AllowSync         string `xml:"allowSync,attr"`
+			AllowCameraUpload string `xml:"allowCameraUpload,attr"`
+			FilterMovies      string `xml:"filterMovies,attr"`
+			FilterTelevision  string `xml:"filterTelevision,attr"`
+			FilterMusic       string `xml:"filterMusic,attr"`
+		} `xml:"User"`
+	}
+	if err := c.get(ctx, usersURL, &r); err != nil {
+		return err
+	}
+	for _, u := range r.Users {
+		if u.ID == s.InvitedID {
+			s.SharingSettings = SharingSettings{
+				AllowSync:         u.AllowSync == "1",
+				AllowCameraUpload: u.AllowCameraUpload == "1",
+				FilterMovies:      u.FilterMovies,
+				FilterTelevision:  u.FilterTelevision,
+				FilterMusic:       u.FilterMusic,
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("managed user %d is shared with but missing from plex.tv's user list", s.InvitedID)
 }
 
 // plex.tv's view of one of our servers. Answers XML only.
@@ -128,9 +175,13 @@ func (c *Client) libraryIDs(ctx context.Context, machineID string) (map[int]int,
 // ShareInput is what an invite sends: who, and which libraries. Libraries
 // are local section keys, the same numbers plex_library uses.
 type ShareInput struct {
-	Username     string
-	AllLibraries bool
-	LibraryKeys  []int
+	// Username (or email) invites a friend. ManagedUserID shares with one
+	// of your Plex Home's managed users instead: no invite, it's accepted
+	// at once. Set one of them.
+	Username      string
+	ManagedUserID int
+	AllLibraries  bool
+	LibraryKeys   []int
 	// Settings are restrictions to set with the invite, by plex.tv's names
 	// (allowSync, filterMovies...). Only the ones listed are sent.
 	Settings map[string]string
@@ -180,12 +231,15 @@ func (c *Client) CreateShare(ctx context.Context, machineID string, in ShareInpu
 	if err != nil {
 		return 0, err
 	}
+	who := map[string]any{"library_section_ids": libIDs}
+	if in.ManagedUserID != 0 {
+		who["invited_id"] = in.ManagedUserID
+	} else {
+		who["invited_email"] = in.Username
+	}
 	body := map[string]any{
-		"server_id": machineID,
-		"shared_server": map[string]any{
-			"library_section_ids": libIDs,
-			"invited_email":       in.Username,
-		},
+		"server_id":        machineID,
+		"shared_server":    who,
 		"sharing_settings": sharingSettings(in.Settings),
 	}
 	var r struct {

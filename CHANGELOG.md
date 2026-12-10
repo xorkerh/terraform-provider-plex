@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `plex_shared_user`: new `managed_user_id`, to share with a managed user
+  of your Plex Home (e.g. `plex_managed_user.kid.id`) instead of inviting
+  someone by `username`. Set one of the two. The share is accepted at
+  once. plex.tv can't change a managed user's filters on an existing
+  share, so a filter change replaces it. Importing a managed user's share
+  fills in `managed_user_id`.
+- `plex_shared_users`: new `managed_user_id` on each share (null except
+  for managed users), to find the share id to import.
+
 ## v1.0.0 (2026-12-09)
 
 The first stable release: from here on, breaking changes wait for 2.0.
