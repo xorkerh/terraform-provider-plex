@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.0 (2026-12-09)
 
 - `plex_shared_user`: new `managed_user_id`, to share with a managed user
   of your Plex Home (e.g. `plex_managed_user.kid.id`) instead of inviting
