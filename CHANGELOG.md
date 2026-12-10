@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.0 (2026-12-09)
 
 - **Renamed, for consistent names before 1.0** (existing state upgrades
   itself; only your `.tf` files need the new names):
