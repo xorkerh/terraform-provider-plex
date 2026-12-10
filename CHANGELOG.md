@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Requests to Plex and plex.tv are retried (up to 3 tries, honouring
+  `Retry-After`) when the server is briefly unavailable: 429, 502, 503, 504
+  or a dropped connection. Requests that create something are only retried
+  when the server clearly refused them, so nothing is made twice.
+- Tests: `go test ./...` now runs against a fake in-memory Plex, so
+  contributors can test without a Plex server. CI runs these on every pull
+  request.
+
 ## v0.6.0 (2026-12-09)
 
 - New resource `plex_webhook` and data source `plex_webhooks`: webhook URLs
