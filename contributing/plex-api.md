@@ -240,6 +240,38 @@ and they survive even deleting the share.
 - Plex doesn't check the URL is reachable: a private address or a port is
   fine.
 
+## Plex Home and managed users (plex.tv)
+
+Probed 2026-12-09 on a throwaway account. Home belongs to the plex.tv
+account, not a server.
+
+- `GET https://plex.tv/api/v2/home/users` returns `{"id", "name", ..., "users": [...]}`.
+  With no Home it still answers 200 with just the account. `GET /api/v2/home`
+  is `{}` (or `{"subscription":false}`) when there's no Home; the v1
+  `/api/home` says 404 "You are not currently part of a home".
+- Managed users have `restricted: true`; the owner has `admin: true`.
+  `protected` means "has a PIN". `restrictionProfile` is null for none.
+- **Create:** `POST /api/v2/home/users/restricted?friendlyName=<name>` answers
+  201 with the user. It turns Home on if it was off. Duplicate names are
+  allowed (two users, same name). `name=` is ignored: it must be `friendlyName`.
+- **Rename / PIN:** `POST /api/v2/home/users/restricted/<id>` with
+  `friendlyName=`, `pin=1234` (exactly 4 digits, else 400 `bad_request`) or
+  `removePin=1`. Answers 201 with the user. A PIN can never be read back.
+- **Age preset:** `POST /api/v2/home/users/restricted/profile` with JSON
+  `{"userId": <id>, "restrictionProfile": "little_kid"|"older_kid"|"teen"}`,
+  204. Leave `restrictionProfile` out for unrestricted. Anything else is 400.
+  Sending `restrictionProfile` to the rename endpoint above returns 201 and
+  silently does nothing, which is easy to mistake for success. (Found by
+  reading the Plex web app's JS.)
+- There is no GET for one user (`/api/v2/home/users/<id>` is 404): list and
+  filter.
+- **Delete:** `DELETE https://plex.tv/api/home/users/<id>` (v1, XML). 200,
+  then 404 "could not be found in your home". When the last other member
+  goes, plex.tv removes the Home.
+- Giving a managed user libraries is ordinary sharing (`shared_servers` with
+  the managed user's id); not tested yet because the test account owns no
+  server.
+
 ## Terraform plugin framework gotchas
 
 Not Plex, but these cost us time:
