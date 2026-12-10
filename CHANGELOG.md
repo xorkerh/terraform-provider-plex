@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New resource `plex_library_hubs`: a library's rows (Plex's "Manage
+  Recommendations" screen) — which show in the Recommended tab, on your Home
+  screen and on your friends' Home screens, in what order, including
+  collections as rows. Rows not listed are hidden. Destroying it puts the
+  library back to Plex's defaults.
+- New data source `plex_library_hubs`: all of a library's rows, to find
+  their ids.
 - New guide: *Getting started*, including adopting an existing server with
   `import` blocks and `terraform plan -generate-config-out`.
 - Importing a custom-sorted collection gives `ordered_items`, so the order
