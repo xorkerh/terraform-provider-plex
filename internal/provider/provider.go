@@ -96,6 +96,7 @@ func (p *PlexProvider) Resources(ctx context.Context) []func() resource.Resource
 		NewWebhookResource,
 		NewManagedUserResource,
 		NewItemLabelsResource,
+		NewItemMetadataResource,
 		NewLibraryHubsResource,
 	}
 }

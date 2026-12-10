@@ -168,6 +168,40 @@ library section key or an item's rating key.
 - Uploading an image that's already in the list just selects it again.
 - A collection's default poster is a collage of its items, `default://`.
 
+## Item metadata and labels
+
+| What | Call |
+|---|---|
+| Read (fields, labels, locks) | `GET /library/metadata/{key}` |
+| Edit a field | `PUT /library/sections/{section}/all?type={n}&id={key}&{field}.value=X&{field}.locked=1` |
+| Add labels | same, with `label[0].tag.tag=X&label[1].tag.tag=Y&label.locked=1` |
+| Remove labels | same, with `label[].tag.tag-={names, comma-separated}` |
+| Refresh from the agent | `PUT /library/metadata/{key}/refresh?force=1` |
+
+`{n}` is the item's type as a number (movie 1, show 2, season 3, episode
+4, artist 8, album 9, track 10, photo 13). `PUT /library/metadata/{key}`
+takes the same `{field}.value` parameters too.
+
+- **Field names:** `title`, `titleSort`, `originalTitle`, `summary`,
+  `tagline`, `studio`, `contentRating`, `originallyAvailableAt`
+  (`YYYY-MM-DD`), `year`, `editionTitle` (movies). A summary can hold
+  line breaks.
+- **Locks:** the item's `Field` array lists locked fields as
+  `{name, locked}`. Plex locks a field you edit in the web app. A locked
+  field keeps its value through a refresh, even a forced one.
+- **Unlocking** (`{field}.locked=0` with no value) keeps the value until
+  the next refresh, which then puts the agent's value back. Refreshing
+  runs in the background: the call returns before it's done.
+- **An empty value clears a field**, except `year`: **an empty
+  `year.value` answers 500 and fails the whole request**, every other
+  field in it included. The only way to clear a year is to unlock it and
+  refresh.
+- Setting `originallyAvailableAt` doesn't change `year`.
+- **Label names come back with a capital first letter** (`kids` reads as
+  `Kids`), and Plex compares them ignoring case. Removing a label decodes
+  each name once more after splitting on commas, so escape each name
+  fully first (that's what lets a label with a comma be removed).
+
 ## Sharing (plex.tv)
 
 Shares live on plex.tv, not on the server, and need the **server owner's**
