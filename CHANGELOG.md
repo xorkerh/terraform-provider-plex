@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- CONTRIBUTING.md, SECURITY.md, issue forms (bug, feature) and a
+  plain-English PR template, replacing the scaffold's.
+
 ## v1.4.0 (2026-12-10)
 
 - README: a "Not planned, and why" section. It covers list-based

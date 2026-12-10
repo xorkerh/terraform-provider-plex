@@ -1,0 +1,43 @@
+name: Bug
+description: Something the provider does wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Remove tokens, real names and addresses** from anything you paste. `TF_LOG=DEBUG` output contains `X-Plex-Token`.
+  - type: input
+    id: provider
+    attributes:
+      label: Provider version
+      placeholder: "1.4.0"
+    validations:
+      required: true
+  - type: input
+    id: plex
+    attributes:
+      label: Plex Media Server version
+      description: Settings → General in the Plex web app.
+    validations:
+      required: true
+  - type: input
+    id: terraform
+    attributes:
+      label: Terraform version
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The smallest config that shows the problem.
+      render: hcl
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+      description: Paste the plan or apply output, and the error if there is one.
+    validations:
+      required: true
