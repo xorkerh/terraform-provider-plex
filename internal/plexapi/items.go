@@ -32,6 +32,63 @@ type ItemDetail struct {
 	Year      int         `json:"year"`
 	SectionID json.Number `json:"librarySectionID"`
 	Label     []Tag       `json:"Label"`
+
+	TitleSort             string `json:"titleSort"`
+	OriginalTitle         string `json:"originalTitle"`
+	Summary               string `json:"summary"`
+	Tagline               string `json:"tagline"`
+	Studio                string `json:"studio"`
+	ContentRating         string `json:"contentRating"`
+	OriginallyAvailableAt string `json:"originallyAvailableAt"`
+	EditionTitle          string `json:"editionTitle"`
+
+	// Field lists the item's locked fields ("title", "summary"...). Plex
+	// leaves a locked field alone when it refreshes the item's metadata.
+	Field []struct {
+		Name   string `json:"name"`
+		Locked bool   `json:"locked"`
+	} `json:"Field"`
+}
+
+// Locked reports whether a field (by its Plex name) is locked.
+func (it ItemDetail) Locked(name string) bool {
+	for _, f := range it.Field {
+		if f.Name == name {
+			return f.Locked
+		}
+	}
+	return false
+}
+
+// FieldValue returns a field's value by its Plex name, as text ("" if the
+// item has none, or Plex doesn't know the field).
+func (it ItemDetail) FieldValue(name string) string {
+	switch name {
+	case "title":
+		return it.Title
+	case "titleSort":
+		return it.TitleSort
+	case "originalTitle":
+		return it.OriginalTitle
+	case "summary":
+		return it.Summary
+	case "tagline":
+		return it.Tagline
+	case "studio":
+		return it.Studio
+	case "contentRating":
+		return it.ContentRating
+	case "originallyAvailableAt":
+		return it.OriginallyAvailableAt
+	case "editionTitle":
+		return it.EditionTitle
+	case "year":
+		if it.Year == 0 {
+			return ""
+		}
+		return strconv.Itoa(it.Year)
+	}
+	return ""
 }
 
 // Labels returns the item's labels. Plex shows them with the first letter
@@ -139,4 +196,38 @@ func escapeAll(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// SetFields sets fields on an item (by their Plex names) and locks them,
+// so a metadata refresh can't change them back, and unlocks the fields in
+// unlock. Unlocking leaves a field's value as it is until the next refresh.
+//
+// Plex answers 500 to an empty year, and fails the whole edit with it, so a
+// year can only be given back to Plex by unlocking it and refreshing.
+func (c *Client) SetFields(ctx context.Context, it *ItemDetail, set map[string]string, unlock []string) error {
+	if len(set) == 0 && len(unlock) == 0 {
+		return nil
+	}
+	q := url.Values{}
+	for name, v := range set {
+		if name == "year" && v == "" {
+			return fmt.Errorf("item %s: Plex can't take an empty year", it.RatingKey)
+		}
+		q.Set(name+".value", v)
+		q.Set(name+".locked", "1")
+	}
+	for _, name := range unlock {
+		q.Set(name+".locked", "0")
+	}
+	return c.editItem(ctx, it, q)
+}
+
+// RefreshItem asks Plex to fetch an item's metadata again. Locked fields
+// keep their values; unlocked ones go back to what Plex's agent says. Plex
+// does this in the background, so it may not be done when this returns.
+func (c *Client) RefreshItem(ctx context.Context, key string) error {
+	if _, err := strconv.Atoi(key); err != nil {
+		return fmt.Errorf("item id %q: must be a number (a rating key)", key)
+	}
+	return c.do(ctx, http.MethodPut, "/library/metadata/"+key+"/refresh", url.Values{"force": {"1"}}, nil, nil)
 }

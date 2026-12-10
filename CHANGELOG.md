@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.2.0 (unreleased)
+
+- New `plex_item_metadata` resource: set and lock an item's title, sort
+  title, original title, summary, tagline, studio, content rating, release
+  date, year and edition. Only the fields listed are managed. Unlocking a
+  field in Plex shows up as a change to lock it again. Taking a field out
+  of the config, or removing the resource, unlocks it and refreshes the
+  item so Plex's own value comes back. Import by rating key adopts every
+  locked field.
+- Notes on Plex's API: item metadata, locks, and the empty-year 500.
+
 ## v1.1.0 (2026-12-09)
 
 - `plex_shared_user`: new `managed_user_id`, to share with a managed user
