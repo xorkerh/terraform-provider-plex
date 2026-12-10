@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.7.0 (2026-12-09)
 
 - Requests to Plex and plex.tv are retried (up to 3 tries, honouring
   `Retry-After`) when the server is briefly unavailable: 429, 502, 503, 504
