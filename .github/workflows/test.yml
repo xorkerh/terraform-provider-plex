@@ -12,6 +12,10 @@ on:
     paths-ignore:
       - 'README.md'
   push:
+    # Branches only: a tag push (release) re-ran every test on a commit main
+    # had just tested, and the extra acceptance jobs queued for plex-blue got
+    # cancelled. The Release workflow covers tags.
+    branches: ['**']
     paths-ignore:
       - 'README.md'
 
