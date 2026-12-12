@@ -4,7 +4,9 @@
 
 - CONTRIBUTING.md, SECURITY.md, issue forms (bug, feature) and a
   plain-English PR template, replacing the scaffold's.
-- Built with Go 1.27 (was 1.25, which no longer gets security fixes).
+- Built with Go 1.27.5 (was 1.25, which no longer gets security fixes), and
+  golang.org/x/net, x/text and google.golang.org/grpc bumped: govulncheck
+  found 15 reachable vulnerabilities, all fixed by these.
 - CI: `govulncheck` in the Build job, and a weekly scheduled run so a new
   vulnerability or a rotted dependency shows up even without a push.
 
