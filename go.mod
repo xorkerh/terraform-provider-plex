@@ -1,6 +1,6 @@
 module github.com/xorkerh/terraform-provider-plex
 
-go 1.25.8
+go 1.27
 
 require (
 	github.com/hashicorp/terraform-plugin-framework v1.19.0

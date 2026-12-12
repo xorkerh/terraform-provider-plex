@@ -4,6 +4,9 @@
 
 - CONTRIBUTING.md, SECURITY.md, issue forms (bug, feature) and a
   plain-English PR template, replacing the scaffold's.
+- Built with Go 1.27 (was 1.25, which no longer gets security fixes).
+- CI: `govulncheck` in the Build job, and a weekly scheduled run so a new
+  vulnerability or a rotted dependency shows up even without a push.
 
 ## v1.4.0 (2026-12-10)
 
