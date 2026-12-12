@@ -1,9 +1,13 @@
 # Terraform Provider testing workflow.
 name: Tests
 
-# This GitHub action runs your tests for each pull request and push.
-# Optionally, you can turn it on using a schedule for regular testing.
+# This GitHub action runs your tests for each pull request and push, and
+# weekly on a schedule, so a new Go vulnerability, a lint rule or a rotted
+# dependency turns CI red even when nobody pushes. (Scheduled runs skip the
+# acceptance tests: those only run on push.)
 on:
+  schedule:
+    - cron: '0 14 * * 1'   # Mondays 14:00 UTC (08:00 CST)
   pull_request:
     paths-ignore:
       - 'README.md'
@@ -20,7 +24,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10   # govulncheck adds a minute or two
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -37,6 +41,10 @@ jobs:
       # Unit tests and the fake-Plex tests (internal/fakeplex). No TF_ACC, so
       # tests that need a real server skip. Runs for every PR, forks included.
       - run: go test -cover ./...
+      # Known vulnerabilities in the Go standard library or our dependencies
+      # that our code can actually reach. Pinned; bump by hand.
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Run linters
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
