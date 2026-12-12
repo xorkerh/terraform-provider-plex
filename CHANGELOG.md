@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.4.1 (2026-12-11)
 
 - CONTRIBUTING.md, SECURITY.md, issue forms (bug, feature) and a
   plain-English PR template, replacing the scaffold's.
