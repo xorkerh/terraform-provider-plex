@@ -84,22 +84,56 @@ them alone on purpose.
 Something else missing? Open an issue. Requests that fit the model above
 are welcome.
 
-## Usage
+## Quick start
+
+Works with Terraform 1.5+ and OpenTofu 1.6+. Five minutes, and nothing on your
+server changes.
+
+**1. Point it at your server.** Put this in an empty folder as `main.tf`:
 
 ```hcl
 terraform {
   required_providers {
-    plex = { source = "xorkerh/plex" }
+    plex = { source = "xorkerh/plex", version = "~> 1.4" }
   }
 }
 
 provider "plex" {
-  url = "http://192.168.1.10:32400"
-  # token: export PLEX_TOKEN=... rather than writing it here
+  url = "http://192.168.1.10:32400" # your server, as your browser reaches it on your network
 }
 
-data "plex_server" "this" {}
+# Data sources only read. This one lists your libraries.
+data "plex_libraries" "all" {}
+
+output "libraries" {
+  value = { for l in data.plex_libraries.all.libraries : l.id => l.title }
+}
 ```
+
+**2. Give it a token.** Use the **server owner's** token (Plex's guide:
+[Finding an authentication token](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)).
+Keep it in the environment, never in a `.tf` file:
+
+```sh
+export PLEX_TOKEN=...   # treat it like your Plex password
+terraform init          # or: tofu init
+terraform apply         # or: tofu apply
+```
+
+**3. Look.** The output lists your libraries by id:
+
+```
+libraries = {
+  "1" = "Movies"
+  "2" = "TV Shows"
+}
+```
+
+**Next:** adopt what you already have (libraries, shares, collections)
+without recreating anything. The
+[getting-started guide](docs/guides/getting-started.md) walks through it:
+import, let Terraform write the config, protect your libraries, then manage
+them as code. Every resource has examples in [docs/resources](docs/resources/).
 
 ## Development
 
