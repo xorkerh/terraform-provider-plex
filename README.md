@@ -1,9 +1,10 @@
 # terraform-provider-plex
 
 A Terraform and OpenTofu provider for [Plex Media Server](https://www.plex.tv/).
-Published as `xorkerh/plex` on the
+Published as `xorkerh/plex` on HashiCorp's
 [Terraform Registry](https://registry.terraform.io/providers/xorkerh/plex/latest)
-and the [OpenTofu Registry](https://search.opentofu.org/provider/xorkerh/plex/latest).
+and the [OpenTofu Registry](https://search.opentofu.org/provider/xorkerh/plex/latest),
+so `terraform init` and `tofu init` install it like any other provider.
 
 Manage the server as code: libraries, who it's shared with and what they can
 see, server settings, collections, playlists, labels and webhooks, all
