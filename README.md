@@ -1,6 +1,9 @@
 # terraform-provider-plex
 
-A Terraform provider for [Plex Media Server](https://www.plex.tv/).
+A Terraform and OpenTofu provider for [Plex Media Server](https://www.plex.tv/).
+Published as `xorkerh/plex` on the
+[Terraform Registry](https://registry.terraform.io/providers/xorkerh/plex/latest)
+and the [OpenTofu Registry](https://search.opentofu.org/provider/xorkerh/plex/latest).
 
 Manage the server as code: libraries, who it's shared with and what they can
 see, server settings, collections, playlists, labels and webhooks, all
@@ -24,32 +27,19 @@ For automatic collections from lists, and poster overlays, use
   quirks, and the calls that look right but don't work. Useful even if you
   never touch Terraform.
 
-## Status
+## What it manages
 
-| Piece | Status |
-|---|---|
-| `data "plex_server"` | works |
-| `data "plex_libraries"` | works |
-| `plex_library` resource | works |
-| `plex_shared_user` resource (share libraries with a user or a managed user, with rating/label restrictions) | works |
-| `data "plex_shared_users"` | works |
-| `plex_server_settings` resource | works |
-| `data "plex_server_settings"` | works |
-| `plex_collection` resource (regular, in a set order, and smart, with mode, sort and poster) | works |
-| `data "plex_collection"` (find an existing one by title) | works |
-| `plex_playlist` resource (regular, in order, and smart; yours or a managed user's) | works |
-| `data "plex_playlist"` (find an existing one by title; yours or a managed user's) | works |
-| `plex_webhook` resource and `plex_webhooks` data source (Plex Pass) | works |
-| `plex_library_hubs` resource and data source (Recommended and Home screen rows) | works |
-| `plex_managed_user` resource and `plex_home_users` data source (Plex Home) | works |
-| `plex_online_media_sources` resource (the account's Online Media Sources page) | works |
-| `data "plex_library_items"` | works |
-| `data "plex_library_settings"` (and `plex_library.settings`) | works |
-| `data "plex_item"` and `plex_item_labels` resource | works |
-| `plex_item_metadata` resource (title, sort title, summary, dates...) | works |
-| `plex_item_art` resource (poster, background and theme music from files) | works |
-| `plex_item_tags` resource (genres, moods, styles, directors... as exact lists) | works |
-| `plex_item_settings` resource (a show's episode ordering, sorting, languages...) | works |
+| Area | Resources | Data sources |
+|---|---|---|
+| Server | `plex_server_settings` | `plex_server`, `plex_server_settings` |
+| Libraries | `plex_library` (with its settings), `plex_library_hubs` (Recommended and Home screen rows) | `plex_libraries`, `plex_library_settings`, `plex_library_hubs`, `plex_library_items` |
+| Sharing | `plex_shared_user` (libraries for a friend or managed user, with rating/label restrictions), `plex_managed_user` (Plex Home) | `plex_shared_users`, `plex_home_users` |
+| Collections and playlists | `plex_collection` (regular, ordered, smart; mode, sort, poster), `plex_playlist` (regular, ordered, smart; yours or a managed user's) | `plex_collection`, `plex_playlist` |
+| Items | `plex_item_metadata` (title, summary, dates...), `plex_item_tags` (genres, moods, directors... as exact lists), `plex_item_labels`, `plex_item_art` (poster, background, theme), `plex_item_settings` (episode ordering, languages...) | `plex_item` |
+| Account | `plex_online_media_sources`, `plex_webhook` (Plex Pass) | `plex_webhooks` |
+
+Every change is acceptance-tested in CI against a real Plex Media Server
+(currently 1.43.6) with Terraform 1.13 and 1.14.
 
 ## Not planned, and why
 
