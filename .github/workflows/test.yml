@@ -8,9 +8,9 @@ name: Tests
 on:
   schedule:
     - cron: '0 14 * * 1'   # Mondays 14:00 UTC (08:00 CST)
+  # No paths-ignore on PRs: Build and generate are required checks, and a
+  # skipped workflow never reports, so a README-only PR could never merge.
   pull_request:
-    paths-ignore:
-      - 'README.md'
   push:
     # Branches only: a tag push (release) re-ran every test on a commit main
     # had just tested, and the extra acceptance jobs queued for plex-blue got
