@@ -67,5 +67,5 @@ release:
       name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
   # If you want to manually examine the release before its live, uncomment this line:
   # draft: true
-changelog:
-  disable: true
+# Release notes come from CHANGELOG.md (see release.yml), not the git log.
+# Don't set changelog.disable: it also skips --release-notes.
